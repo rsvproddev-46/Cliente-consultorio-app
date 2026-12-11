@@ -1,14 +1,20 @@
 {
-  "version": 1,
-  "publicado": "2026-12-10T19:39-05:00",
-  "fecha_texto": "10 dic 2026, 7:39 p. m.",
-  "artefacto_version": "1796948228-19b2",
+  "version": 2,
+  "publicado": "2026-12-10T19:49-05:00",
+  "fecha_texto": "10 dic 2026, 7:49 p. m.",
+  "artefacto_version": "1796950115-f469",
   "historial": [
     {
       "version": 1,
       "publicado": "2026-12-10T19:39-05:00",
       "artefacto_version": "1796948228-19b2",
       "nota": "Primera publicación: prototipo navegable, instalable como app (PWA) y con versión en el menú."
+    },
+    {
+      "version": 2,
+      "publicado": "2026-12-10T19:49-05:00",
+      "artefacto_version": "1796950115-f469",
+      "nota": "Contadores en los filtros de Pacientes y Planes, listas a ancho completo y ajustes de espaciado en Configuración."
     }
   ]
 }
