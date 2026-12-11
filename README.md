@@ -13,13 +13,27 @@ Lo que se escribe en el prototipo se guarda solo en el navegador de quien lo usa
 |---|---|
 | `index.html` | El prototipo completo (una sola página) |
 | `ent/` | Fuentes, imágenes y PDF de ejemplo de los entregables (historia clínica, informe, plan) |
+| `manifest.webmanifest`, `sw.js`, `iconos/` | Lo que hace que se pueda instalar como app (PWA) y funcione sin conexión |
+| `publicacion.js` | Pone en el menú la versión y la fecha/hora de publicación, y registra la PWA |
+| `version.json`, `CHANGELOG.md` | Número de versión publicada, versión del artefacto de origen e historial |
+| `herramientas/` | `publicar.py` (prepara cada iteración), plantilla del service worker y generador de iconos |
 | `robots.txt` | Pide a los buscadores no indexar el sitio |
 | `.nojekyll` | GitHub Pages sirve los archivos tal cual |
 
-## Iteraciones
+## Instalar en el celular o el computador
 
-Cada iteración publicada queda como un commit `Iteración N` y una etiqueta `iter-N`.
-Para ver una iteración anterior: pestaña **Tags** del repositorio, o
-`git checkout iter-N` y abrir `index.html`.
+- **Android (Chrome):** abre el enlace → menú ⋮ → *Instalar app* (o *Agregar a la pantalla principal*).
+- **iPhone (Safari):** abre el enlace → botón Compartir → *Agregar a pantalla de inicio*.
+- **Computador (Chrome o Edge):** abre el enlace → icono de instalar en la barra de direcciones.
+
+La app se actualiza sola: al abrirla con internet carga la última versión publicada.
+Sin conexión abre la última versión que se descargó.
+
+## Versiones
+
+Cada publicación sube el número de versión. En el menú lateral de la app aparece
+**Versión N · Publicada fecha y hora** (hora de Colombia). `version.json` y `CHANGELOG.md`
+guardan qué versión del artefacto de claude.ai se publicó en cada una, y cada versión entra
+por su propio pull request, así que el historial de git permite volver a cualquiera.
 
 El procedimiento para publicar una nueva iteración está en [PUBLICAR.md](PUBLICAR.md).

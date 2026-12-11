@@ -10,23 +10,25 @@ En el proyecto, escribe algo como *"publica la nueva iteración del prototipo"*.
 1. Descarga del artefacto `index.html` y todos los archivos de `ent/`.
 2. Revisa que no haya datos reales de pacientes (correos, teléfonos, cédulas, nombres
    que aparezcan en los archivos reales de la doctora).
-3. Reemplaza los archivos en una rama `claude/...`, hace commit `Iteración N` y abre un
-   pull request hacia `main` (Claude no puede escribir directo en `main`).
-4. Tú revisas el PR y le das **Merge**. En 1–2 minutos queda en
-   https://rsvproddev-46.github.io/Cliente-consultorio-app/
-5. Opcional: etiqueta la iteración (`iter-N`) desde Releases.
+3. Reemplaza `index.html` y `ent/` en una rama `claude/...` y ejecuta
+   `python3 herramientas/publicar.py --artefacto-version <id> --nota "<qué cambió>"`, que sube la
+   versión, pone la fecha y hora en el menú, actualiza la PWA (`sw.js`) y el `CHANGELOG.md`.
+4. Hace commit `Versión N` y abre un pull request hacia `main` (Claude no puede escribir directo en `main`).
+5. Tú revisas el PR y le das **Merge**. En 1–2 minutos queda en
+   https://rsvproddev-46.github.io/Cliente-consultorio-app/ y las apps instaladas se actualizan
+   la próxima vez que se abran con internet.
 
 ## Hacerlo a mano
 
 1. Descarga el artefacto (índice + carpeta `ent/`) y descomprímelo.
-2. Copia `index.html` y `ent/` sobre la raíz de este repo (no borres `README.md`,
-   `PUBLICAR.md`, `robots.txt` ni `.nojekyll`).
+2. Copia `index.html` y `ent/` sobre la raíz de este repo (no toques los demás archivos).
 3. ```bash
+   python3 herramientas/publicar.py --artefacto-version <id> --nota "Qué cambió"
    git add -A
-   git commit -m "Iteración N"
-   git tag iter-N
-   git push origin main --tags
+   git commit -m "Versión N"
+   git push origin main
    ```
+   La fecha y hora del menú es la del momento en que corre `publicar.py`.
 
 ## Lista de revisión antes de publicar (repo público)
 
