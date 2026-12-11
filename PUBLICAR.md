@@ -10,8 +10,11 @@ En el proyecto, escribe algo como *"publica la nueva iteración del prototipo"*.
 1. Descarga del artefacto `index.html` y todos los archivos de `ent/`.
 2. Revisa que no haya datos reales de pacientes (correos, teléfonos, cédulas, nombres
    que aparezcan en los archivos reales de la doctora).
-3. Reemplaza los archivos del repo, hace commit `Iteración N`, etiqueta `iter-N` y hace push a `main`.
-4. En 1–2 minutos queda en https://rsvproddev-46.github.io/Cliente-consultorio-app/
+3. Reemplaza los archivos en una rama `claude/...`, hace commit `Iteración N` y abre un
+   pull request hacia `main` (Claude no puede escribir directo en `main`).
+4. Tú revisas el PR y le das **Merge**. En 1–2 minutos queda en
+   https://rsvproddev-46.github.io/Cliente-consultorio-app/
+5. Opcional: etiqueta la iteración (`iter-N`) desde Releases.
 
 ## Hacerlo a mano
 
@@ -32,6 +35,8 @@ En el proyecto, escribe algo como *"publica la nueva iteración del prototipo"*.
 - [ ] Ningún PDF o imagen del material del cliente (`contexto-cliente/`) que tenga datos reales.
 - [ ] Sin claves, tokens ni enlaces privados.
 
-## Configuración única (ya hecha una vez)
+## Configuración única (se hace una sola vez)
 
-Settings → Pages → *Deploy from a branch* → `main` / `/ (root)`.
+1. Crear la rama `main` a partir de la primera rama publicada y ponerla como rama por defecto
+   (Settings → General → Default branch).
+2. Settings → Pages → *Deploy from a branch* → `main` / `/ (root)`.
