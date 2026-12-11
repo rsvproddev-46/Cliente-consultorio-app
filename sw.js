@@ -1,5 +1,5 @@
 /* Service worker generado por herramientas/publicar.py — no editar a mano. */
-const CACHE = 'consultorio-v1';
+const CACHE = 'consultorio-v2';
 const ARCHIVOS = [
   "./",
   "ent/Historia_Clinica_Completa_MIS.pdf",
@@ -52,7 +52,7 @@ const ARCHIVOS = [
   "iconos/maskable-512.png",
   "index.html",
   "manifest.webmanifest",
-  "publicacion.js?v=1"
+  "publicacion.js?v=2"
 ];
 
 self.addEventListener('install', e => {
