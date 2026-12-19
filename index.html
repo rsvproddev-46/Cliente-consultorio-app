@@ -191,7 +191,7 @@ select.in{padding-right:8px}
 .g3{grid-template-columns:minmax(0,1fr)}
 .sync{display:none}
 .login{grid-template-columns:minmax(0,1fr)}.login .art{display:none}}
-@media(max-width:640px){.g2{grid-template-columns:minmax(0,1fr)}h1{font-size:25px}.guide-btn span{display:none}.gs kbd{display:none}.gs input{padding-right:12px}}
+@media(max-width:640px){.ang{grid-template-columns:repeat(2,minmax(0,1fr))!important}.g2{grid-template-columns:minmax(0,1fr)}h1{font-size:25px}.guide-btn span{display:none}.gs kbd{display:none}.gs input{padding-right:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:900px){.g2[style]{grid-template-columns:minmax(0,1fr)!important}}
 .app.mini{grid-template-columns:76px minmax(0,1fr)}
@@ -468,10 +468,38 @@ function migD(d,closed){if(!d)return;
  if(d.enc&&d.enc.length===ENC.length-1)d.enc.splice(ENC_EMB,0,{r:'',t:''});
  if(!d.gaq)d.gaq=blankGaq();
  if(!d.pa)d.pa=blankPa();
+ if(!d.an)d.an=blankAn();
  if(!d.pa.res){const o=d.pa;d.pa=blankPa();d.pa.files=o.files||[];
   [['lab','Laboratorio'],['ecg','Electrocardiograma'],['img','Radiografía']].forEach(([k,def],j)=>{const t=String(o[k]||'').trim();if(!t||/^sin estudios/i.test(t))return;const m=/^([^:]{2,40}):\s*/.exec(t);d.pa.res.push({id:'rm'+j+Math.random().toString(36).slice(2,6),ex:m?m[1]:def,fecha:'',r:'',file:null,interp:t})});
   if(!d.pa.res.length&&closed)d.pa.none=true}
  if(closed){d.aha.forEach(a=>{if(!a.r)a.r='no'});if(!d.apt.v)d.apt.v='ap'}}
+const AN_PL=[['sub','Subescapular'],['tri','Tricipital'],['bic','Bicipital'],['sup','Supraespinal'],['sil','Suprailíaco'],['abd','Abdominal'],['mus','Muslo'],['pan','Pantorrilla']];
+const AN_PE=[['bicc','Bíceps contraído'],['bicr','Bíceps relajado'],['ant','Antebrazo'],['mun','Muñeca'],['cin','Cintura'],['cad','Cadera'],['muslo','Muslo medio'],['pant','Pantorrilla'],['tob','Tobillo']];
+const AN_DI=[['hum','Biepicondilar húmero'],['bie','Biestiloideo'],['fem','Bicondilar fémur']];
+const AN_ALL=[...AN_PL.map(x=>[...x,'mm',[2,80]]),...AN_PE.map(x=>[...x,'cm',[10,200]]),...AN_DI.map(x=>[...x,'cm',[2,20]])];
+const blankAn=()=>Object.fromEntries(AN_ALL.map(([k])=>[k,'']));
+/* Fórmulas de la hoja EVALUACION ANTROPOMETRICA del Excel “software prescripcion”, tal como están (decisión de Victor, 18/12/2026). */
+function anCalc(d,p){const A=d.an||{},v=k=>num(A[k]),peso=num(d.co.peso),tm=num(d.co.talla),tcm=tm*100,muj=p.sexo==='M';
+ if(!AN_ALL.every(([k])=>ok(A[k]))||!(peso>0)||!(tm>0))return null;
+ const s6=v('sub')+v('tri')+v('sil')+v('abd')+v('mus')+v('pan');
+ const pg=muj?3.58+s6*0.1548:2.59+s6*0.1051;
+ const oKg=3.02*Math.pow(tm*tm*(v('bie')/100)*(v('fem')/100)*400,0.712),po=oKg*100/peso;
+ const pm=100-po-pg-20.9,pr=100-(pg+po+pm);
+ const kgG=pg*peso/100,mca=peso-kgG,aks=mca*1000*100/Math.pow(tcm,3);
+ const pic=((100-pg)/(100-12))*peso,dik=muj?(tcm-150)*0.908+45.5:(tcm-150)*1.09+48.2,lor=muj?tcm-100-(tcm-150)/2:tcm-100-(tcm-150)/4;
+ const x3=v('sub')+v('tri')+v('sil');const endo=-0.7182+0.1451*x3-0.00068*x3*x3+0.0000014*x3*x3*x3;
+ const meso=4.5+0.858*v('hum')+0.601*v('fem')+0.188*(v('bicc')-v('tri')/10)+0.161*(v('pant')-v('pan')/10)-tcm*0.131;
+ const ip=tcm/Math.cbrt(peso),ecto=ip>40.75?ip*0.732-28.25:ip*0.463-17.63;
+ return{s6,pg,po,oKg,pm,pr,kgG,mca,aks,pic,dik,lor,exc:peso-pic,endo,meso,ecto,ip,x:ecto-endo,y:2*meso-(ecto+endo),cat:somCat(endo,meso,ecto),peso}}
+function somCat(en,me,ec){const C=[['endo',en,'Endo'],['meso',me,'Meso'],['ecto',ec,'Ecto']].sort((a,b)=>b[1]-a[1]),[a,b,c]=C;
+ if(a[1]-c[1]<=1)return'Central';
+ const nm={Endo:'Endomorfia',Meso:'Mesomorfia',Ecto:'Ectomorfia'};
+ if(a[1]-b[1]<=0.5)return`${a[2]}morfo-${b[2].toLowerCase()}morfo`;
+ if(b[1]-c[1]<=0.5)return`${nm[a[2]]} balanceada`;
+ return`${b[2]}-${a[2].toLowerCase()}morfia`}
+function somCarta(R,w=300){const cx=150,cy=175,k=10.5,P=(x,y)=>[cx+x*k,cy-y*k/1.15];const[px,py]=P(Math.max(-12,Math.min(12,R.x)),Math.max(-10,Math.min(16,R.y)));
+ const tri=`M${P(-8,-4).join(',')} Q${P(0,22).join(',')} ${P(8,-4).join(',')} Q${P(0,-6).join(',')} ${P(-8,-4).join(',')}`;
+ return`<svg viewBox="0 0 300 300" width="100%" style="max-width:${w}px" role="img" aria-label="Somatocarta: X ${fx(R.x)}, Y ${fx(R.y)}"><path d="${tri}" fill="#EEF3F8" stroke="#A9BED2"/><line x1="${cx}" y1="22" x2="${cx}" y2="280" stroke="#D5DEE7"/><line x1="20" y1="${cy}" x2="280" y2="${cy}" stroke="#D5DEE7"/><text x="${cx}" y="16" text-anchor="middle" font-size="11" fill="#5b6b7b">Mesomorfo</text><text x="14" y="292" font-size="11" fill="#5b6b7b">Endomorfo</text><text x="286" y="292" text-anchor="end" font-size="11" fill="#5b6b7b">Ectomorfo</text><circle cx="${px}" cy="${py}" r="6" fill="#254159"/><text x="${px+9}" y="${py+4}" font-size="11" font-weight="600" fill="#254159">${fx(R.x)} ; ${fx(R.y)}</text></svg>`}
 const EXA_T=['Laboratorio','Cardiología','Imagenología','Otro'];
 const EXA0=()=>[['Electrocardiograma','Cardiología'],['Ecocardiograma','Cardiología'],['Prueba de esfuerzo','Cardiología'],['Hemograma','Laboratorio'],['Perfil lipídico','Laboratorio'],['Glucosa en ayunas','Laboratorio'],['Ferritina','Laboratorio'],['Vitamina D','Laboratorio'],['TSH','Laboratorio'],['Radiografía','Imagenología'],['Resonancia magnética','Imagenología']].map(([n,t],i)=>({id:'x'+(i+1),n,t,act:true}));
 const EXR={n:'Normal',a:'Alterado'};
@@ -537,6 +565,7 @@ function seed(){
   if(o.sv)['tas','tad','fcb','fcm','sat','pab'].forEach((k,i)=>d.sv[k]=o.sv[i]==null?'':fi(o.sv[i]));
   if(o.co)['peso','talla','graso','musc','visc','tmb'].forEach((k,i)=>d.co[k]=o.co[i]==null?'':fi(o.co[i]));
   if(o.hg){d.hg.der=fi(o.hg[0]);d.hg.izq=fi(o.hg[1])}
+  if(o.an)AN_ALL.forEach(([k],i)=>d.an[k]=fi(o.an[i]));
   if(o.dx)d.dx=o.dx.map(([c,tp],i)=>{const e=cfg.cie.find(x=>x.c===c);return{c,t:e.t,tipo:tp,pr:i===0}});
   if(estado==='cerrada'){d.pa=o.pa||Object.assign(blankPa(),{none:true});d.ci={obs:o.obs||'Buena adherencia a las recomendaciones.',aha:o.aha||AHA[0],ana:o.ana||'Paciente apto para actividad física sin supervisión.'}}
   if(o.pa&&estado!=='cerrada')d.pa=o.pa;
@@ -545,7 +574,7 @@ function seed(){
  const N={n:17};
  const cs=[
   mk('c1','p1','2026-09-10','cerrada',{tipo:'Primera vez',m:'Bajar grasa y mejorar rendimiento en crossfit.',enc:{si:[0,2],t:{0:'Crossfit 4 veces por semana',2:'Anticonceptivo oral'}},sv:[126,82,70,176,97,82],co:[72.8,1.60,33.6,26.1,7,1338],hg:[24.6,23.0],dx:[['5B80','Confirmado']]}),
-  mk('c2','p1','2026-11-05','cerrada',{m:'Control. Cansancio en los entrenamientos.',enc:{si:[0,2],t:{0:'Crossfit 4 veces por semana',2:'Anticonceptivo oral'}},sv:[124,82,68,180,98,80.5],co:[71.8,1.60,32.4,26.6,6,1345],hg:[25.3,24.1],dx:[['3A00','Confirmado'],['5B80','Impresión diagnóstica']],pa:{res:[{id:'rc2a',ex:'Hemograma',fecha:'2026-11-02',r:'a',file:{n:'Hemograma_ferritina_LabSur.png',type:'image/svg+xml',size:48200,up:'2026-11-05 08:35',demo:'lab'},interp:'Hemoglobina 11,4 g/dL y ferritina 9 ng/mL: anemia ferropénica leve. Se inicia sulfato ferroso.'}],sol:[{id:'sc2a',ex:'Ferritina',ind:'Control a los 3 meses del suplemento de hierro.'},{id:'sc2b',ex:'Hemograma',ind:'Control de hemoglobina.'}],none:false,files:[]},obs:'Ferritina baja; se inicia suplemento de hierro.'}),
+  mk('c2','p1','2026-11-05','cerrada',{an:[16,19,8,12,17,21,26,16,30.2,28.4,24.1,15.2,76,104,58,36.5,21.4,6.2,5.1,9.1],m:'Control. Cansancio en los entrenamientos.',enc:{si:[0,2],t:{0:'Crossfit 4 veces por semana',2:'Anticonceptivo oral'}},sv:[124,82,68,180,98,80.5],co:[71.8,1.60,32.4,26.6,6,1345],hg:[25.3,24.1],dx:[['3A00','Confirmado'],['5B80','Impresión diagnóstica']],pa:{res:[{id:'rc2a',ex:'Hemograma',fecha:'2026-11-02',r:'a',file:{n:'Hemograma_ferritina_LabSur.png',type:'image/svg+xml',size:48200,up:'2026-11-05 08:35',demo:'lab'},interp:'Hemoglobina 11,4 g/dL y ferritina 9 ng/mL: anemia ferropénica leve. Se inicia sulfato ferroso.'}],sol:[{id:'sc2a',ex:'Ferritina',ind:'Control a los 3 meses del suplemento de hierro.'},{id:'sc2b',ex:'Hemograma',ind:'Control de hemoglobina.'}],none:false,files:[]},obs:'Ferritina baja; se inicia suplemento de hierro.'}),
   mk('c3','p2','2026-12-01','cerrada',{tipo:'Primera vez',m:'Valoración para temporada de ruta.',enc:{si:[0,5],t:{0:'Ciclismo de ruta 12 h/semana',5:'Ocasional, fines de semana'}},sv:[118,74,52,192,98,81],co:[78.4,1.78,10.5,41.2,4,1810],hg:[47.2,45.0],dx:[['QZ-01','Confirmado']]}),
   mk('c4','p3','2026-03-14','cerrada',{tipo:'Primera vez',m:'Valoración para selección de voleibol.',enc:{si:[0],t:{0:'Voleibol 3 veces por semana'}},sv:[106,66,78,196,98,64],co:[48.0,1.55,24,28,2,1290],hg:[21.8,20.6],dx:[['QZ-01','Confirmado']]}),
   mk('c5','p3','2026-09-20','cerrada',{m:'Control de crecimiento y alimentación.',enc:{si:[0],t:{0:'Voleibol 4 veces por semana'}},sv:[110,70,76,198,98,66],co:[51.6,1.59,25,28,2,1320],hg:[22.9,21.4],dx:[['QZ-01','Confirmado']]}),
@@ -553,7 +582,7 @@ function seed(){
   mk('c7','p5','2026-12-05','borrador',{m:'Dolor lumbar al finalizar los partidos.',enc:{si:[0],t:{0:'Fútbol 5 veces por semana'},n:10},sv:[118,null,null,null,null,null],paso:2,pa:{res:[{id:'rc7a',ex:'Electrocardiograma',fecha:'2026-12-02',r:'',file:{n:'ECG_reposo_Santiago.png',type:'image/svg+xml',size:61400,up:'2026-12-05 08:42',demo:'ecg'},interp:''}],sol:[],none:false,files:[]}}),
   mk('c8','p6','2026-11-18','cerrada',{m:'Preparación para media maratón.',enc:{si:[0],t:{0:'Running 5 días'}},sv:[112,72,58,186,99,72],co:[58.4,1.65,24.8,29.1,4,1290],hg:[27.5,26.2],dx:[['QZ-01','Confirmado']]}),
   mk('c9','p7','2025-04-12','cerrada',{m:'Valoración inicial.',enc:{si:[]},sv:[110,70,72,190,98,74],co:[61,1.63,28,27,4,1330],hg:[25,24],dx:[['QZ-01','Confirmado']]}),
-  mk('c10','p8','2026-10-02','cerrada',{pa:{res:[{id:'rc10a',ex:'Electrocardiograma',fecha:'2026-09-28',r:'n',file:{n:'ECG_reposo_Camilo.png',type:'image/svg+xml',size:59800,up:'2026-10-02 08:40',demo:'ecg'},interp:'Ritmo sinusal, FC 54 lpm. Bradicardia sinusal y repolarización precoz, variantes del deportista. Sin hallazgos patológicos.'}],sol:[{id:'sc10a',ex:'Prueba de esfuerzo',ind:'Control anual antes de la temporada de triatlón.'}],none:false,files:[]},m:'Preparación para triatlón olímpico.',enc:{si:[0,10],t:{0:'Triatlón 10 h/semana',10:'Prueba de esfuerzo 2025 normal'}},sv:[122,78,54,178,97,88],co:[74.5,1.76,18.2,40.1,8,1690],hg:[44.0,42.5],dx:[['QZ-01','Confirmado']]})];
+  mk('c10','p8','2026-10-02','cerrada',{an:[9,7.5,3.5,6,10,11,9.5,5.5,35.2,32.4,28.6,17.1,84,97,56.5,38.2,22.8,7.3,5.9,10.1],pa:{res:[{id:'rc10a',ex:'Electrocardiograma',fecha:'2026-09-28',r:'n',file:{n:'ECG_reposo_Camilo.png',type:'image/svg+xml',size:59800,up:'2026-10-02 08:40',demo:'ecg'},interp:'Ritmo sinusal, FC 54 lpm. Bradicardia sinusal y repolarización precoz, variantes del deportista. Sin hallazgos patológicos.'}],sol:[{id:'sc10a',ex:'Prueba de esfuerzo',ind:'Control anual antes de la temporada de triatlón.'}],none:false,files:[]},m:'Preparación para triatlón olímpico.',enc:{si:[0,10],t:{0:'Triatlón 10 h/semana',10:'Prueba de esfuerzo 2025 normal'}},sv:[122,78,54,178,97,88],co:[74.5,1.76,18.2,40.1,8,1690],hg:[44.0,42.5],dx:[['QZ-01','Confirmado']]})];
  const mkp=(id,pid,cid,ver,estado,fecha,ener,tpl,o={})=>({id,pid,cid,ver,estado,fecha,aprob:estado!=='borrador'?fecha:null,modo:tpl?'plantilla':null,tpl:tpl||null,req:{fact:o.fact||'Moderado',ener:ener?fi(ener):'',pkg:o.pkg||'1,6',gpct:o.gpct||'30',fib:'28',meals:o.meals||MEALS6.slice()},grid:tpl?JSON.parse(JSON.stringify(o.grid||TPL.find(t=>t.id===tpl).g)):emptyGrid(),excl:{},menu:null,cont:Object.fromEntries(CONT.map(([k])=>[k,true])),supl:o.supl||[],act:{apt:'Cardiovascular y fuerza',pasos:'8000'},paso:o.paso||0});
  const g3=JSON.parse(JSON.stringify(TPL[0].g));
  const pls=[mkp('pl1','p1','c1',1,'reemplazado','2026-09-12',1600,'t1'),mkp('pl2','p1','c2',2,'aprobado','2026-11-06',1700,'t1',{supl:[{n:'Sulfato ferroso',d:'300 mg',v:'Oral',h:'Almuerzo, con jugo cítrico'}]}),mkp('pl3','p1','c2',3,'borrador','2026-12-07',1850,'t1',{grid:g3,paso:2,supl:[{n:'Sulfato ferroso',d:'300 mg',v:'Oral',h:'Almuerzo, con jugo cítrico'}]}),mkp('pl4','p6','c8',1,'aprobado','2026-11-20',1950,'t2',{fact:'Alto'})];
@@ -562,7 +591,7 @@ function seed(){
  S={user:null,view:'inicio',prm:{},cfg,pts,cs,pls,ents,audit:[{f:'2026-12-07 18:20',a:'Editó configuración',r:'Baremo % graso',d:'Sin cambios de cortes'},{f:'2026-12-05 09:10',a:'Guardó borrador',r:'Santiago Muñoz Vélez',d:'Consulta del 05/12'}],fold:false,modal:null,guide:false,ui:{}};
  S.cs.filter(c=>c.estado==='cerrada').sort((a,b)=>a.fecha.localeCompare(b.fecha)).forEach(c=>{c.snap=calc(c,pat(c.pid),S.cfg)});
 }
-function blankD(){return{motivo:'',enc:ENC.map(()=>({r:'',t:''})),aha:AHAQ.map(()=>({r:'',t:''})),apt:{v:'',t:''},gaq:blankGaq(),sv:{tas:'',tad:'',fcb:'',fcm:'',sat:'',pab:''},co:{peso:'',talla:'',graso:'',musc:'',visc:'',tmb:''},ex:Object.fromEntries(EXS.map(([k,,v])=>[k,v])),pa:blankPa(),hg:{der:'',izq:''},dx:[],ci:{obs:'',aha:'',ana:''}}}
+function blankD(){return{motivo:'',enc:ENC.map(()=>({r:'',t:''})),aha:AHAQ.map(()=>({r:'',t:''})),apt:{v:'',t:''},gaq:blankGaq(),sv:{tas:'',tad:'',fcb:'',fcm:'',sat:'',pab:''},co:{peso:'',talla:'',graso:'',musc:'',visc:'',tmb:''},ex:Object.fromEntries(EXS.map(([k,,v])=>[k,v])),pa:blankPa(),an:blankAn(),hg:{der:'',izq:''},dx:[],ci:{obs:'',aha:'',ana:''}}}
 function emptyGrid(){return Object.fromEntries(GR.map(([k])=>[k,[0,0,0,0,0,0]]))}
 const pat=id=>S.pts.find(p=>p.id===id);
 const cons=id=>S.cs.find(c=>c.id===id);
@@ -597,15 +626,16 @@ function calc(c,p,cfg){
  if(ok(d.hg.der)){const v=num(d.hg.der);add('Handgrip','hgd','Mano derecha',`${fx(v)} kg`,...hcl(v),v)}
  if(ok(d.hg.izq)){const v=num(d.hg.izq);add('Handgrip','hgi','Mano izquierda',`${fx(v)} kg`,...hcl(v),v)}
  if(a>=60&&ok(d.hg.der)&&ok(d.hg.izq)){const m=Math.max(num(d.hg.der),num(d.hg.izq));if(m<(sx==='H'?27:16))add('Handgrip','sarc','Alerta EWGSOP2',`Mejor mano ${fx(m)} kg`,'Fuerza baja · sarcopenia probable','rg',null)}
+ const an=anCalc(d,p);if(an){add('Antropometría ISAK','ygr','% grasa · Yuhasz',`${fx(an.pg)} %`,`Σ 6 pliegues ${fx(an.s6)} mm`,'na',an.pg);add('Antropometría ISAK','yms','% muscular',`${fx(an.pm)} %`,`${fx(an.pm*an.peso/100)} kg`,'na',an.pm);add('Antropometría ISAK','aks','Índice AKS',fx(an.aks,2),'Sin tabla de referencia','na',an.aks);add('Antropometría ISAK','som','Somatotipo',`${fx(an.endo)} – ${fx(an.meso)} – ${fx(an.ecto)}`,an.cat,'in',null)}
  const si=d.enc.filter(e=>e.r==='si').length,al=ENC_ALERTA.filter(i=>d.enc[i].r==='si').length;
  if(d.enc.some(e=>e.r))add('Encuesta','enc','Respuestas Sí',`${si} de ${encN(p)}`,al?`${al} alerta${al>1?'s':''} · requiere valoración`:'Sin alertas',al?'rg':si?'in':'ok',si);
  if(d.gaq&&d.enc[ENC_EMB]&&d.enc[ENC_EMB].r==='si'&&p.sexo==='M'){const g=d.gaq,n=gaqSi(g);if(g.fpp)add('Embarazo','gaqw','Semanas de embarazo',gaqWkT(g,c.fecha),'Por fecha probable de parto','na',null);if(gaqAll(g).some(e=>e.r))add('Embarazo','gaq','GAQ-P · respuestas Sí',`${n} de ${gaqAll(g).length}`,n?'Valorar antes de iniciar o continuar':'Sin contraindicaciones',n?'rg':'ok',n);if(g.con.v)add('Embarazo','gaqc','Conclusión GAQ-P',gaqCL(g),g.con.t||'Sin comentario',g.con.v==='val'?'al':'ok',null)}
  if(d.aha&&d.aha.some(e=>e.r)){const n=ahaSi(d);add('Encuesta AHA','aha','Sí o alterados',`${n} de ${AHAQ.length}`,n?'Alerta cardiovascular · requiere valoración':'Sin alertas cardiovasculares',n?'rg':'ok',n)}
  if(d.apt&&d.apt.v)add('Encuesta AHA','apt','Aptitud deportiva',aptL(d),d.apt.t||(d.apt.v==='ap'?'Sin restricciones':'Sin detalle'),APT_S[d.apt.v],null);
  return R}
-const STEPS=[['pac','Paciente'],['mot','Motivo'],['enc','Encuesta'],['emb','Embarazo · GAQ-P'],['aha','Encuesta AHA'],['sv','Signos vitales'],['co','Composición'],['crec','Crecimiento'],['ex','Examen físico'],['pa','Paraclínicos'],['hg','Handgrip'],['dx','Diagnósticos'],['ci','Cierre']];
+const STEPS=[['pac','Paciente'],['mot','Motivo'],['enc','Encuesta'],['emb','Embarazo · GAQ-P'],['aha','Encuesta AHA'],['sv','Signos vitales'],['co','Composición'],['an','Antropometría ISAK'],['crec','Crecimiento'],['ex','Examen físico'],['pa','Paraclínicos'],['hg','Pruebas funcionales'],['dx','Diagnósticos'],['ci','Cierre']];
 const stepsOf=c=>{const a=ageAt(c.pat.nac,c.fecha);return STEPS.filter(([k])=>(k!=='crec'||(a<20))&&(k!=='emb'||embOn(c)))};
-const NUMF={sv:[['tas','TA sistólica','mmHg',[60,260]],['tad','TA diastólica','mmHg',[30,150]],['fcb','FC basal','lpm',[25,220]],['fcm','FC máxima','lpm',[60,230]],['sat','Saturación O₂','%',[70,100]],['pab','Perímetro abdominal','cm',[40,200]]],co:[['peso','Peso','kg',[10,250]],['talla','Talla','m',[0.8,2.3]],['graso','% graso','%',[3,70]],['musc','% músculo','%',[10,65]],['visc','Grasa visceral','nivel',[1,30]],['tmb','TMB por bioimpedancia','kcal',[600,4000]]],hg:[['der','Mano derecha','kg',[2,100]],['izq','Mano izquierda','kg',[2,100]]]};
+const NUMF={an:AN_ALL,sv:[['tas','TA sistólica','mmHg',[60,260]],['tad','TA diastólica','mmHg',[30,150]],['fcb','FC basal','lpm',[25,220]],['fcm','FC máxima','lpm',[60,230]],['sat','Saturación O₂','%',[70,100]],['pab','Perímetro abdominal','cm',[40,200]]],co:[['peso','Peso','kg',[10,250]],['talla','Talla','m',[0.8,2.3]],['graso','% graso','%',[3,70]],['musc','% músculo','%',[10,65]],['visc','Grasa visceral','nivel',[1,30]],['tmb','TMB por bioimpedancia','kcal',[600,4000]]],hg:[['der','Mano derecha','kg',[2,100]],['izq','Mano izquierda','kg',[2,100]]]};
 function missing(c,k){const d=c.d,m=[],p=c.pat,a=ageAt(p.nac,c.fecha);
  if(k==='pac'){[['nombre','Nombres y apellidos'],['num','Número de documento'],['nac','Fecha de nacimiento'],['sexo','Sexo'],['tel','Teléfono'],['eps','EPS'],['ocup','Ocupación']].forEach(([f,l])=>{if(!String(p[f]||'').trim())m.push(l)});if(a<18&&!(p.acu&&p.acu.nombre&&p.acu.tel))m.push('Acudiente (menor de 18)')}
  if(k==='mot'&&!d.motivo.trim())m.push('Motivo de consulta');
@@ -615,6 +645,7 @@ function missing(c,k){const d=c.d,m=[],p=c.pat,a=ageAt(p.nac,c.fecha);
  if(k==='sv'||k==='co'||k==='hg')NUMF[k].forEach(([f,l])=>{if(!ok(d[k][f]))m.push(l)});
  if(k==='crec'&&!(ok(d.co.peso)&&ok(d.co.talla)))m.push('Peso y talla en Composición');
  if(k==='ex')EXS.forEach(([f,l])=>{if(!d.ex[f].trim())m.push(l)});
+ if(k==='an'){AN_ALL.forEach(([f,l,u])=>{if(!ok(d.an[f]))m.push(`${l} (${u==='mm'?'pliegue':'perímetro o diámetro'})`)})}
  if(k==='pa'){const pa=d.pa;if(!pa.none&&!pa.res.length&&!pa.sol.length)m.push('Exámenes o “Sin estudios en esta consulta”');pa.res.forEach((x,i)=>{if(!x.ex)m.push(`Examen ${i+1} de resultados`);else if(!String(x.interp||'').trim())m.push(`Interpretación de ${x.ex}`)});pa.sol.forEach((x,i)=>{if(!x.ex)m.push(`Examen solicitado ${i+1}`)})}
  if(k==='dx'){if(!d.dx.length)m.push('Al menos un diagnóstico');else if(!d.dx.some(x=>x.pr))m.push('Diagnóstico principal')}
  if(k==='ci')[['obs','Observaciones'],['aha','Clasificación AHA'],['ana','Análisis']].forEach(([f,l])=>{if(!d.ci[f].trim())m.push(l)});
@@ -772,7 +803,7 @@ function ensurePat(c){/* el paciente se crea al guardar la consulta */
 function curC(){const c=cons(S.prm.c);if(c&&!c.pat)c.pat=JSON.parse(JSON.stringify(pat(c.pid)));return c}
 function vConsulta(){const c=curC();if(!c)return'<div class="empty">Consulta no encontrada.</div>';if(c.estado==='cerrada')return vCerrada(c);
  const st=stepsOf(c);if(c.paso>=st.length)c.paso=st.length-1;const k=st[c.paso][0];const p=c.pat;
- const body={pac:stPac,mot:stMot,enc:stEnc,sv:stSV,co:stCO,crec:stCrec,ex:stEx,pa:stPa,hg:stHG,dx:stDx,ci:stCi,aha:stAha,emb:stEmb}[k](c);
+ const body={pac:stPac,mot:stMot,enc:stEnc,sv:stSV,co:stCO,crec:stCrec,ex:stEx,pa:stPa,an:stAn,hg:stHG,dx:stDx,ci:stCi,aha:stAha,emb:stEmb}[k](c);
  const last=c.paso===st.length-1;
  return`<div class="crumb"><a data-a="go" data-v="pacientes">Pacientes</a> › ${c.pid?`<a data-a="ficha" data-p="${c.pid}">${esc(p.nombre)}</a> › `:''}Nueva consulta · ${c.tipo}</div>
 ${c.pid?pbar(pat(c.pid),'',`<div class="row">${tag('Borrador','draft')}<span class="xs mut">Guardado automático</span></div>`):`<div class="pbar"><span class="ava">${p.nombre?ini(p.nombre):'?'}</span><div style="flex:1"><span class="nm">${esc(p.nombre||'Paciente nuevo')}</span> ${tag(p.tipo+' '+docfmt(p.num),'doc')}<div class="xs mut">Se crea al guardar la consulta con nombre, fecha de nacimiento y sexo.</div></div>${tag('Borrador','draft')}</div>`}
@@ -841,7 +872,27 @@ ${del('res',i,x.ex)}</div></div>`}).join('');
  const rows=L.map((x,i)=>`<div class="card" style="padding:14px 18px;margin-top:12px"><div class="row" style="gap:12px;align-items:flex-start;flex-wrap:nowrap"><b class="sm mut num" style="margin-top:10px">${i+1}</b><div style="flex:1;min-width:0" class="col"><div class="row" style="gap:10px;flex-wrap:wrap"><div style="flex:1 1 220px">${sel(`d.pa.sol.${i}.ex`,x.ex)}</div></div><div class="f"><label class="lb" for="pas-${i}">Indicación o motivo <span class="pv">opcional</span></label><input class="in" id="pas-${i}" style="height:38px;font-size:14.5px" data-b="d.pa.sol.${i}.ind" value="${esc(x.ind||'')}"></div></div>${del('sol',i,x.ex)}</div></div>`).join('');
  const n=paSolL(pa).length;
  return head+tabs+`<p class="xs mut" style="margin-top:10px">Exámenes que la médica le solicita al paciente. Salen en la Orden de exámenes y en el Informe de consulta.</p>${rows||'<div class="card flat sm mut" style="margin-top:12px">Aún no hay exámenes solicitados.</div>'}<button class="btn sec" style="margin-top:12px" data-a="paAdd" data-t="sol">${ic('plus',16)}Agregar examen solicitado</button>${n?`<div class="note tint" style="margin-top:14px">${ic('doc',16)}<span>Al generar entregables se agrega la <b>Orden de exámenes</b> con ${n===1?'este examen':`estos ${n} exámenes`}, la indicación de cada uno y la firma de la médica.</span></div>`:''}`}
-function stHG(c){const a=ageAt(c.pat.nac,c.fecha),sx=c.pat.sexo,b=band(S.cfg.bh[sx]||[],a);return`${sec('Handgrip','Una sola tabla para ambas manos (E5). En 60 años o más se evalúa la alerta de sarcopenia EWGSOP2.')}<div class="g2">${NUMF.hg.map(([f,l,u])=>fld(c,'hg',f,l,u)).join('')}</div>
+function anRes(c){const R=anCalc(c.d,c.pat);if(!R)return`<div class="card flat sm mut">Los resultados aparecen cuando estén las 20 medidas, el peso y la talla.</div>`;
+ const kv=(l,v,u,s)=>`<div class="mt"><div class="xs mut">${l}</div><b class="num" style="font-size:19px">${v}</b> <span class="xs mut">${u||''}</span>${s?`<div style="margin-top:4px">${s}</div>`:''}</div>`,H=t=>`<div class="xs mut" style="margin:14px 0 6px;font-weight:600;letter-spacing:.04em;text-transform:uppercase">${t}</div>`;
+ const imc=calc(c,c.pat,S.cfg).find(r=>r.k==='imc');
+ return H('Composición corporal · 4 componentes')+`<div class="mtg">${kv('% grasa · Yuhasz',fx(R.pg),'%',sem('Σ 6 pliegues '+fx(R.s6)+' mm','na'))}${kv('% óseo · Rocha',fx(R.po),'%',sem(fx(R.oKg)+' kg','na'))}${kv('% muscular',fx(R.pm),'%',sem(fx(R.pm*R.peso/100)+' kg','na'))}${kv('% residual',fx(R.pr),'%',sem(fx(R.pr*R.peso/100)+' kg','na'))}</div>
+<div class="mtg" style="margin-top:10px">${kv('IMC',imc?imc.v.replace(' kg/m²',''):'—','kg/m²',imc?sem(imc.c,imc.s):'')}${kv('Índice AKS',fx(R.aks,2),'')}${kv('Masa corporal activa',fx(R.mca),'kg')}${kv('Peso graso',fx(R.kgG),'kg')}</div>
+<div class="mtg" style="margin-top:10px">${kv('Peso ideal por composición',fx(R.pic),'kg',sem('Con 12 % de grasa','na'))}${kv('Peso ideal · Dikovics',fx(R.dik),'kg')}${kv('Peso ideal · Lorentz',fx(R.lor),'kg')}${kv('Exceso de grasa',fx(R.exc),'kg')}</div>`
+ +H('Somatotipo · Heath-Carter')+`<div class="g2" style="align-items:center"><div class="col" style="gap:10px"><div class="mtg">${kv('Endomorfia',fx(R.endo),'')}${kv('Mesomorfia',fx(R.meso),'')}${kv('Ectomorfia',fx(R.ecto),'')}</div><div class="sm"><b>${fx(R.endo)} – ${fx(R.meso)} – ${fx(R.ecto)}</b> · ${R.cat}</div><div class="xs mut">Índice ponderal ${fx(R.ip)} · somatocarta X ${fx(R.x)}, Y ${fx(R.y)}</div></div><div style="display:flex;justify-content:center">${somCarta(R)}</div></div>`}
+function stAn(c){const w=num(c.d.co.peso),h=num(c.d.co.talla);
+ const F=([f,l,u])=>{const pv=prevRaw(c,'an',f);return`<div class="f"><label class="lb" for="f-an-${f}">${l}${pv?`<span class="pv">Anterior: ${esc(pv)}</span>`:''}</label><div class="inu"><input class="in ${ok(c.d.an[f])?'':'miss'}" id="f-an-${f}" data-b="d.an.${f}" value="${esc(c.d.an[f])}" inputmode="decimal" autocomplete="off"><span class="u">${u}</span></div><div class="hint" data-h="an.${f}"></div></div>`};
+ const G=(t,L,n)=>`<div class="card flat" style="margin-top:12px"><b class="sm">${t}</b><div style="display:grid;grid-template-columns:repeat(${n},minmax(0,1fr));gap:12px;margin-top:8px" class="ang">${L.map(F).join('')}</div></div>`;
+ const A=AN_ALL.map(x=>x);return`${sec('Antropometría ISAK','Toma el peso y la talla de Composición. Los resultados se calculan con las fórmulas de la hoja de evaluación antropométrica.')}
+<div class="note ${w>0&&h>0?'tint':'al'} xs">${ic('info',15)}<span>${w>0&&h>0?`Peso <b>${fx(w)} kg</b> y talla <b>${fx(h,2)} m</b> desde Composición corporal.`:'Falta el peso o la talla en Composición corporal: sin ellos no se calculan los resultados.'}</span></div>
+${G('Pliegues cutáneos',A.slice(0,8),4)}${G('Perímetros',A.slice(8,17),3)}${G('Diámetros óseos',A.slice(17),3)}
+<h3 style="margin-top:18px">Resultados</h3><div id="anres">${anRes(c)}</div>`}
+function stHG(c){const a=ageAt(c.pat.nac,c.fecha),sx=c.pat.sexo,b=band(S.cfg.bh[sx]||[],a),rg=b?(b[1]>150?'≥ '+b[0]:b[0]?b[0]+'–'+b[1]:'≤ '+b[1]):'',who=`${sx==='H'?'hombre':'mujer'} de ${rg} años`;
+ return`${sec('Pruebas funcionales','')}<div class="card" style="padding:16px 18px;margin-top:12px"><div class="row sp"><b>Handgrip · dinamometría</b>${b?`<span class="xs mut">Tabla BH · ${who}</span>`:'<span class="xs mut">Sin tabla para la edad o el sexo: se muestra solo el resultado</span>'}</div>
+<div class="g2" style="margin-top:10px">${NUMF.hg.map(([f,l,u])=>fld(c,'hg',f,l,u)).join('')}</div>
+${b?`<div class="scroll" style="margin-top:6px"><table><thead><tr><th>Deficiente</th><th>Regular</th><th>Bueno</th><th>Muy bueno</th><th>Excelente</th></tr></thead><tbody><tr class="num sm"><td>≤ ${fx(b[2])}</td><td>≤ ${fx(b[3])}</td><td>≤ ${fx(b[4])}</td><td>≤ ${fx(b[5])}</td><td>&gt; ${fx(b[5])} kg</td></tr></tbody></table></div>`:''}
+${a>=60?`<div class="note in" style="margin-top:10px">${ic('info')}<span>Alerta EWGSOP2: ${sx==='H'?'hombre < 27 kg':'mujer < 16 kg'} en la mejor mano.</span></div>`:''}</div>
+<div class="note tint xs" style="margin-top:12px">${ic('info',15)}<span>Test de la silla y abdominales quedan pendientes: se agregan aquí cuando se defina la prueba y su tabla.</span></div>`}
+function stHGOld(c){const a=ageAt(c.pat.nac,c.fecha),sx=c.pat.sexo,b=band(S.cfg.bh[sx]||[],a);return`${sec('Handgrip','Una sola tabla para ambas manos (E5). En 60 años o más se evalúa la alerta de sarcopenia EWGSOP2.')}<div class="g2">${NUMF.hg.map(([f,l,u])=>fld(c,'hg',f,l,u)).join('')}</div>
 ${b?`<div class="card flat sm">Baremo BH · ${sx==='H'?'Hombre':'Mujer'} ${b[1]>150?'≥ '+b[0]:b[0]?b[0]+'–'+b[1]:'≤ '+b[1]} años: Deficiente ≤ ${fx(b[2])} · Regular ≤ ${fx(b[3])} · Bueno ≤ ${fx(b[4])} · Muy bueno ≤ ${fx(b[5])} · Excelente &gt; ${fx(b[5])}</div>`:''}${a>=60?`<div class="note in">${ic('info')}<span>Alerta EWGSOP2: ${sx==='H'?'hombre < 27 kg':'mujer < 16 kg'} en la mejor mano. Prueba con 24 kg.</span></div>`:''}`}
 function stDx(c){const q=(S.ui.dxq||'').toLowerCase();const L=S.cfg.cie.filter(x=>x.act).filter(x=>!q||x.c.toLowerCase().includes(q)||x.t.toLowerCase().includes(q)).sort((a,b)=>b.f-a.f).slice(0,8);
  return`${sec('Diagnósticos CIE-11','Búsqueda sobre la tabla propia, también sin internet. Varios diagnósticos, uno principal.')}
@@ -863,6 +914,7 @@ function live(){const c=curC();if(!c||c.estado!=='borrador'||S.view!=='consulta'
  const pg=$('#prog');if(pg)pg.style.width=(done/st.length*100)+'%';const cn=$('#cnt');if(cn)cn.textContent=`${done} de ${st.length} secciones completas`;
  const rs=$('#res');if(rs)rs.innerHTML=resPanel(c,R);const wz=$('#wz');if(wz)wz.classList.toggle('fold',!!S.fold);
  document.querySelectorAll('[data-h]').forEach(h=>{const[g,f]=h.dataset.h.split('.');const imp=improbable(g,f,c.d[g][f]);const map={tas:'ta',tad:'ta',fcb:'fcb',fcm:'fcm',sat:'sat',pab:'pab',peso:'imc',talla:'imc',graso:'graso',musc:'musc',visc:'visc',der:'hgd',izq:'hgi'};const r=R.find(x=>x.k===map[f]);h.className='hint'+(imp?' al':'');h.innerHTML=imp?esc(imp):r&&f!=='peso'&&f!=='talla'&&f!=='tmb'?sem(r.c,r.s):''});
+ const anr=$('#anres');if(anr)anr.innerHTML=anRes(c);
  const ec=$('#edadc');if(ec){const a=ageAt(c.pat.nac,c.fecha);ec.textContent=isNaN(a)?'—':a+' años'}
  const im=$('#imcc');if(im){const w=num(c.d.co.peso),h=num(c.d.co.talla);im.textContent=w>0&&h>0&&h<3?fx(w/(h*h))+' kg/m²':'—'}
  const cv=$('#crecv');if(cv)cv.innerHTML=R.filter(r=>r.g==='Crecimiento').map(r=>`<div class="card flat"><div class="xs mut">${r.l}</div><b class="num" style="font-size:18px">${esc(r.v)}</b><div style="margin-top:4px">${sem(r.c,r.s)}</div></div>`).join('')||'<p class="sm mut">Escribe peso y talla en Composición.</p>';
@@ -980,6 +1032,19 @@ const gaqWeb=(c,d,full)=>{const g=d.gaq,Y=gaqYes(g);const row=([e,id,t])=>`<div 
  return kvs([['Fecha probable de parto',g.fpp?fd(g.fpp):'—'],['Semanas de embarazo',gaqWkT(g,c.fecha)],['Respuestas Sí',`${Y.length} de ${all.length}`]])+`<div style="margin-top:10px">${(full?all:Y).map(row).join('')||'<p class="sm mut">Todas las respuestas fueron No.</p>'}</div>`+(g.p4?`<div class="sm" style="margin-top:8px"><b>Otra preocupación.</b> ${esc(g.p4)}</div>`:'')+(full?`<div class="sm" style="margin-top:8px"><b>Actividad física.</b> ${esc(g.tipos)||'—'}</div>${GAQ_ACT.map(([k,t])=>{const x=g.act[k];return`<div class="xs" style="margin-top:3px">${t}: ${[x.f&&x.f+' veces/sem',x.i,x.d&&x.d+' min'].filter(Boolean).join(' · ')||'—'}</div>`}).join('')}`:'')+`<div class="note ${g.con.v==='val'?'al':g.con.v?'ok':'tint'}" style="margin-top:10px">${ic(g.con.v==='val'?'info':'check',16)}<span><b>Conclusión: ${esc(gaqCL(g)||'Sin definir')}</b>${g.con.t?`<br>${esc(g.con.t)}`:''}</span></div>`};
 const aptW=d=>{const a=d.apt||{};return`<div class="note ${a.v?(APT_S[a.v]==='ok'?'ok':APT_S[a.v]==='rg'?'rg':'al'):'tint'}" style="margin-top:10px">${ic(a.v==='ap'?'check':'info',16)}<span><b>Aptitud deportiva: ${esc(aptL(d)||'Sin definir')}</b>${a.v&&a.t?`<br>${esc(APT_T[a.v])}: ${esc(a.t)}`:''}</span></div>`};
 const ahaWeb=(d,full)=>{const A=d.aha||[],n=ahaSi(d);return(full?AHAG.map(([t,,a0,a1])=>`<div class="xs mut" style="margin:10px 0 4px;font-weight:600;letter-spacing:.04em;text-transform:uppercase">${t}</div>`+A.slice(a0,a1).map((e,k)=>ahaRow(e,a0+k)).join('')).join(''):(n?A.map((e,i)=>e.r==='si'?ahaRow(e,i):'').join(''):'<p class="sm mut">Sin alertas: todos los elementos en No o Normal.</p>'))+aptW(d)};
+function anWeb(c,full){const R=anCalc(c.d,pat(c.pid));if(!R)return'<p class="sm mut">Sin antropometría en esta consulta.</p>';const A=c.d.an;
+ const mt=(l,v,u)=>`<div class="mt"><div class="xs mut">${l}</div><b class="num" style="font-size:19px">${v}</b> <span class="xs mut">${u}</span></div>`;
+ return`<div class="mtg">${mt('% grasa · Yuhasz',fx(R.pg),'%')}${mt('% óseo',fx(R.po),'%')}${mt('% muscular',fx(R.pm),'%')}${mt('% residual',fx(R.pr),'%')}</div><div class="mtg" style="margin-top:10px">${mt('Índice AKS',fx(R.aks,2),'')}${mt('Masa corporal activa',fx(R.mca),'kg')}${mt('Peso ideal por composición',fx(R.pic),'kg')}${mt('Exceso de grasa',fx(R.exc),'kg')}</div>
+<div class="g2" style="align-items:center;margin-top:10px"><div><div class="xs mut">Somatotipo Heath-Carter</div><div class="sm" style="margin-top:4px"><b>${fx(R.endo)} – ${fx(R.meso)} – ${fx(R.ecto)}</b> · ${R.cat}</div><div class="xs mut" style="margin-top:4px">Somatocarta X ${fx(R.x)}, Y ${fx(R.y)}</div></div><div style="display:flex;justify-content:center">${somCarta(R,220)}</div></div>`
+ +(full?`<div class="xs mut" style="margin:12px 0 4px">Medidas</div><div class="sm">${[['Pliegues (mm)',AN_PL],['Perímetros (cm)',AN_PE],['Diámetros (cm)',AN_DI]].map(([t,L])=>`<div style="margin-top:4px"><b>${t}.</b> ${L.map(([k,l])=>`${l} ${esc(A[k])}`).join(' · ')}</div>`).join('')}</div>`:'')}
+function anPdf(k,c,X,n){const R=anCalc(c.d,X.p),A=c.d.an;if(!R)return'';
+ return`<section>${k.head('Antropometría ISAK','Pliegues, perímetros y diámetros',false)}
+<div class="body top"><h1 class="dk" style="font-size:32pt">Antropometría<br>y somatotipo</h1>
+<div class="cols" style="grid-template-columns:1fr 1fr;margin-top:7mm"><div class="card white"><div class="lab">Composición · 4 componentes</div>${k.table(['Componente','%','kg'],[['Grasa · Yuhasz',fx(R.pg),fx(R.kgG)],['Óseo · Rocha',fx(R.po),fx(R.oKg)],['Muscular',fx(R.pm),fx(R.pm*R.peso/100)],['Residual',fx(R.pr),fx(R.pr*R.peso/100)]],[1,2])}</div>
+<div class="card white"><div class="lab">Indicadores</div>${k.table(['','Valor'],[['Σ 6 pliegues',fx(R.s6)+' mm'],['Índice AKS',fx(R.aks,2)],['Masa corporal activa',fx(R.mca)+' kg'],['Peso ideal por composición',fx(R.pic)+' kg'],['Peso ideal Dikovics · Lorentz',fx(R.dik)+' · '+fx(R.lor)+' kg'],['Exceso de grasa',fx(R.exc)+' kg']],[1])}</div></div>
+<div class="cols" style="grid-template-columns:1fr 62mm;margin-top:5mm;align-items:center"><div><div class="lab">Somatotipo · Heath-Carter</div><div class="big sm" style="font-size:20pt">${fx(R.endo)} – ${fx(R.meso)} – ${fx(R.ecto)}</div><p class="tx">${R.cat} · somatocarta X ${fx(R.x)}, Y ${fx(R.y)}</p></div><div>${somCarta(R,230)}</div></div>
+<div class="lab" style="margin-top:4mm">Medidas</div><p class="tx" style="font-size:7.6pt">${[['Pliegues (mm)',AN_PL],['Perímetros (cm)',AN_PE],['Diámetros (cm)',AN_DI]].map(([t,L])=>`<b>${t}:</b> ${L.map(([kk,l])=>`${l} ${esc(A[kk])}`).join(' · ')}`).join('<br>')}</p>
+</div>${k.foot(n)}</section>`}
 function paWeb(pa,pac){const R=paResL(pa),L=paSolL(pa);if(!R.length&&!L.length)return'<p class="sm mut">Sin estudios en esta consulta.</p>';
  const h=t=>`<div class="xs mut" style="margin:10px 0 4px;font-weight:600;letter-spacing:.04em;text-transform:uppercase">${t}</div>`;
  return(R.length?h('Resultados')+R.map(x=>`<div class="enr ${x.r==='a'?'rg':''}" style="margin-bottom:4px">${ic('doc',15)}<div><div class="sm"><b>${esc(x.ex)}</b> <span class="mut">· ${x.fecha?fd(x.fecha):'sin fecha'}${x.file&&!pac?' · '+esc(x.file.n):''}</span></div><div class="xs" style="margin-top:2px">${esc(x.interp)||'—'}</div></div><b class="xs">${EXR[x.r]||'—'}</b></div>`).join(''):'')
@@ -1003,8 +1068,9 @@ function hcWebOld(c){const X=cCtx(c),{p,d}=X,G=g=>X.snap.filter(r=>r.g===g),si=d
  +dvs('Encuesta AHA · 14 elementos',ahaWeb(d,true),` · ${ahaSi(d)} de ${AHAQ.length} en Sí o Alterado`)
  +dvs('Signos vitales',mts(G('Signos vitales')))
  +dvs('Composición corporal',kvs([['Peso',vOr(d.co.peso,'kg')],['Talla',vOr(d.co.talla,'m')],['TMB por bioimpedancia',vOr(d.co.tmb,'kcal')]])+'<div style="height:10px"></div>'+mts(G('Composición')))
+ +dvs('Antropometría ISAK',anWeb(c,true))
  +(G('Crecimiento').length?dvs('Crecimiento · CDC',mts(G('Crecimiento'))):'')
- +dvs('Handgrip',mts(G('Handgrip')))
+ +dvs('Pruebas funcionales · handgrip',mts(G('Handgrip')))
  +dvs('Examen físico',`<div class="col" style="gap:8px">${EXS.map(([k,l,df])=>`<div class="sm"><b>${l}.</b> ${esc(d.ex[k])||'—'} ${d.ex[k]!==df?tag('Editado','az'):''}</div>`).join('')}</div>`)
  +dvs('Paraclínicos',paWeb(pa),` · ${paResL(pa).length} resultado${paResL(pa).length===1?'':'s'} · ${paSolL(pa).length} solicitado${paSolL(pa).length===1?'':'s'}`)
  +dvs('Diagnósticos · CIE-11',dxW(d))
@@ -1028,6 +1094,7 @@ function infWeb(c){const X=cCtx(c),{p,d}=X,pc=X.prevC,ci=d.ci||{};
  +dvs('Encuesta AHA',ahaWeb(d,false),` · ${ahaSi(d)} alerta${ahaSi(d)===1?'':'s'}`)
  +dvs('Signos vitales',mts(X.snap.filter(r=>r.g==='Signos vitales')))
  +dvs('Composición y fuerza',`<div class="scroll"><table><thead><tr><th>Indicador</th><th class="r">Hoy</th><th class="r">${pc?fd(pc.fecha).slice(0,5):'Anterior'}</th><th class="r">Cambio</th></tr></thead><tbody>${cr('Peso',x=>num(x.d.co.peso),'kg')}${cr('IMC',imcF,'')}${cr('% graso',x=>num(x.d.co.graso),'%')}${cr('% músculo',x=>num(x.d.co.musc),'%')}${cr('Grasa visceral',x=>num(x.d.co.visc),'',0)}${cr('Perímetro abdominal',x=>num(x.d.sv.pab),'cm',0)}${cr('Handgrip derecha',x=>num(x.d.hg.der),'kg')}${cr('Handgrip izquierda',x=>num(x.d.hg.izq),'kg')}</tbody></table></div>`)
+ +(anCalc(d,p)?dvs('Antropometría y somatotipo',anWeb(c,false)):'')
  +pls
  +(paResL(d.pa).length||paSolL(d.pa).length?dvs('Exámenes',paWeb(d.pa,1)):'')
  +dvs('Diagnósticos',dxW(d))
@@ -1103,8 +1170,9 @@ function hcWeb(c){const X=cCtx(c),{p,d}=X,G=g=>X.snap.filter(r=>r.g===g),pa=d.pa
  +dvs('Encuesta AHA · 14 elementos',ahaWeb(d,full),` · ${ahaSi(d)} de ${AHAQ.length} en Sí o Alterado`)
  +dvs('Signos vitales',mts(G('Signos vitales')))
  +dvs('Composición corporal',kvs([['Peso',vOr(d.co.peso,'kg')],['Talla',vOr(d.co.talla,'m')],['TMB por bioimpedancia',vOr(d.co.tmb,'kcal')]])+'<div style="height:10px"></div>'+mts(G('Composición')))
+ +dvs('Antropometría ISAK',anWeb(c,true))
  +(G('Crecimiento').length?dvs('Crecimiento · CDC',mts(G('Crecimiento'))):'')
- +dvs('Handgrip',mts(G('Handgrip')))
+ +dvs('Pruebas funcionales · handgrip',mts(G('Handgrip')))
  +dvs('Examen físico',`<div class="col" style="gap:8px">${EXS.map(([k,l,df])=>`<div class="sm"><b>${l}.</b> ${esc(d.ex[k])||'—'} ${d.ex[k]!==df?tag('Editado','az'):''}</div>`).join('')}</div>`,'',1)
  +dvs('Paraclínicos',paWeb(pa),` · ${paResL(pa).length} resultado${paResL(pa).length===1?'':'s'} · ${paSolL(pa).length} solicitado${paSolL(pa).length===1?'':'s'}`,!paResL(pa).length&&!paSolL(pa).length)
  +dvs('Cierre',kvs([['Clasificación AHA',esc(ci.aha)||'—']])+`<div class="sm" style="margin-top:10px"><b>Observaciones.</b> ${esc(ci.obs)||'—'}</div>`)
@@ -1391,6 +1459,7 @@ ${g.p4?`<p class="tx" style="margin:2mm 0 0;font-size:8pt"><b>Otra preocupación
 <div class="col"><div class="card white"><div class="lab">Handgrip · dinamometría</div>${hg.length?k.table(['','Valor','Clasif.'],hg,[1,2]):`<p class="tx">${NA}</p>`}</div>
 <div class="card ${cr.length?'white':'c10'}"><div class="lab">Crecimiento</div>${cr.length?k.table(['','Percentil','Clasif.'],cr,[1,2]):'<p class="tx" style="font-size:8pt">No aplica: las curvas CDC de IMC, talla y peso para la edad se incluyen solo en menores de 20 años.</p>'}</div></div></div>
 <p class="note">Los resultados conservan los baremos vigentes al momento de la firma. Un cambio posterior en Configuración no modifica este registro.</p></div>${k.foot(N())}</section>`);
+ {const ap=anPdf(k,c,X,N());if(ap)P.push(ap)}
  const ex=EXS.map(([kk,l,def])=>{const v=d.ex[kk];return`<div class="exr"><div class="lab">${l}</div><p>${esc(v)||'—'}</p>${v!==def?k.pill('Editado','az'):''}</div>`}).join('');
  const pa=d.pa||{};
  P.push(`<section>${k.head('Examen físico y paraclínicos','Por sistemas',false)}
@@ -1470,6 +1539,7 @@ ${pc&&!isNaN(num(c.d.co.graso))&&!isNaN(num(pc.d.co.graso))?`<div class="quote">
 <div class="body"><div class="kpis k4">${k.kpi('FC máxima',isNaN(fcm)?'—':fx(fcm,0),'lpm',k.pill(ok(d.sv.fcm)?'Medida':'Teórica','az'))}${k.kpi('FC en reposo',vOr(d.sv.fcb),'lpm')}${k.kpi('Meta de pasos',act.pasos?fx(num(act.pasos),0):'—','al día')}${k.kpi('AHA',esc(((d.ci&&d.ci.aha)||'—').split(' · ')[0].replace('Clase ','')),'clase')}</div>
 <div class="lab" style="margin-top:7mm">Zonas de entrenamiento · % de la FC máxima</div>${k.table(['Zona','Propósito','FC (lpm)','Tiempo semanal sugerido'],zs.map(([z,n,a,b,col],i)=>[`<span class="disp zn">${z}</span>`,n,isNaN(fcm)?'—':`${fx(fcm*a,0)}–${fx(fcm*b,0)}`,`<div class="zb"><div class="bar"><i style="width:${wk[i]/35*100}%;background:${col}"></i></div><b>${wk[i]} %</b></div>`]),[2])}
 <p class="note">Progresión de volumen de máximo 10 % por semana y una semana de descarga cada 4. El 70 % de tu semana debe sentirse fácil.</p></div>${k.foot(N())}</section>`);
+ {const ap=anPdf(k,c,X,N());if(ap)P.push(ap)}
  // diagnóstico
  const ci=d.ci||{};
  P.push(`<section>${k.head('Diagnóstico y conducta',X.borr?'Borrador · sin firmar':'Cierre de consulta',false)}
@@ -1569,6 +1639,7 @@ const A={
   e(D,'motivo','Control de rutina y ajuste del plan de entrenamiento.');D.enc.forEach(x=>{if(!x.r)x.r='no';if(x.r==='si')e(x,'t','Descripción de prueba')});if(embOn(c)){const G=D.gaq;if(!G.fpp)G.fpp=iso(new Date(pd(c.fecha).getTime()+150*864e5));gaqAll(G).forEach(x=>{if(!x.r)x.r='no'});if(!G.con.v)G.con.v=gaqSi(G)?'val':'ok'}D.aha.forEach(x=>{if(!x.r)x.r='no';if(x.r==='si')e(x,'t','Descripción de prueba')});if(!D.apt.v)D.apt.v='ap';
   const sv=a<18?['112','70','72','195','98','68']:['118','76','62','182','98',H?'84':'76'];['tas','tad','fcb','fcm','sat','pab'].forEach((k,i)=>e(D.sv,k,sv[i]));
   const co=a<18?['52,0','1,60','24','29','2','1320']:H?['76,0','1,76','16,5','41','6','1720']:['62,0','1,64','27','29','5','1360'];['peso','talla','graso','musc','visc','tmb'].forEach((k,i)=>e(D.co,k,co[i]));
+  const AV=H?[9.5,8,4,6.5,11,12.5,10,6,34.5,31.8,27.6,16.4,79,95.2,55.8,37.4,22.1,7.1,5.8,9.9]:[13,16,7,10,14,18,22,14,29.5,27.8,23.4,14.6,70,98,54,35,20.5,6.1,5,8.9];AN_ALL.forEach(([k],i)=>e(D.an,k,fi(AV[i])));
   e(D.hg,'der',a<18?'24,0':H?'44,0':'27,0');e(D.hg,'izq',a<18?'22,5':H?'42,0':'25,5');if(!D.pa.res.length&&!D.pa.sol.length)D.pa.none=true;D.pa.res.forEach(x=>{if(!x.ex)x.ex='Hemograma';e(x,'interp','Interpretación de prueba: sin hallazgos patológicos.');if(!x.r)x.r='n'});D.pa.sol.forEach(x=>{if(!x.ex)x.ex='Perfil lipídico'});
   if(!D.dx.length){const x=S.cfg.cie.find(y=>y.c==='QZ-01')||S.cfg.cie[0];D.dx.push({c:x.c,t:x.t,tipo:'Confirmado',pr:true})}
   e(D.ci,'obs','Buena adherencia a las recomendaciones.');e(D.ci,'aha',AHA[0]);e(D.ci,'ana','Paciente apto para actividad física sin supervisión.');
