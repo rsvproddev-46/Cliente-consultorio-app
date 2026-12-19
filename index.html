@@ -315,7 +315,8 @@ details.acc>summary>span{text-transform:none;letter-spacing:0;font-weight:400}
 @media(max-width:900px){.ent{grid-template-columns:minmax(0,1fr)}.eks{grid-template-columns:repeat(2,minmax(0,1fr))}.epv{display:none}.epv.open{display:flex;position:fixed;inset:0;z-index:75;border-radius:0;max-height:none;border:0}.mob{display:inline-flex}}
 /* responsive v2 */
 .wrap{max-width:none;width:100%}
-.res{max-height:calc(100dvh - 150px)}
+.res{max-height:none}
+@media(min-width:1101px){.wz{align-items:stretch}#res{display:flex;flex-direction:column}#res>.res{position:static;max-height:none;overflow:visible;flex:1}.wz>.wmain{align-self:start}}
 .om{display:none}
 @media(min-width:1101px){.wz{grid-template-columns:minmax(0,1fr) clamp(300px,24vw,380px)}}
 @media(max-width:900px){
