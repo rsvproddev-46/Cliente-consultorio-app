@@ -470,6 +470,7 @@ function migD(d,closed){if(!d)return;
  if(!d.gaq)d.gaq=blankGaq();
  if(!d.pa)d.pa=blankPa();
  if(!d.an)d.an=blankAn();
+ if(!d.st)d.st={};
  if(!d.pa.res){const o=d.pa;d.pa=blankPa();d.pa.files=o.files||[];
   [['lab','Laboratorio'],['ecg','Electrocardiograma'],['img','Radiografía']].forEach(([k,def],j)=>{const t=String(o[k]||'').trim();if(!t||/^sin estudios/i.test(t))return;const m=/^([^:]{2,40}):\s*/.exec(t);d.pa.res.push({id:'rm'+j+Math.random().toString(36).slice(2,6),ex:m?m[1]:def,fecha:'',r:'',file:null,interp:t})});
   if(!d.pa.res.length&&closed)d.pa.none=true}
@@ -599,7 +600,7 @@ function seed(){
  S={user:null,view:'inicio',prm:{},cfg,pts,cs,pls,ents,audit:[{f:'2026-12-07 18:20',a:'Editó configuración',r:'Baremo % graso',d:'Sin cambios de cortes'},{f:'2026-12-05 09:10',a:'Guardó borrador',r:'Santiago Muñoz Vélez',d:'Consulta del 05/12'}],fold:false,modal:null,guide:false,ui:{}};
  S.cs.filter(c=>c.estado==='cerrada').sort((a,b)=>a.fecha.localeCompare(b.fecha)).forEach(c=>{c.snap=calc(c,pat(c.pid),S.cfg)});
 }
-function blankD(){return{motivo:'',enc:ENC.map(()=>({r:'',t:''})),aha:AHAQ.map(()=>({r:'',t:''})),apt:{v:'',t:''},gaq:blankGaq(),sv:{tas:'',tad:'',fcb:'',fcm:'',sat:'',pab:''},co:{peso:'',talla:'',graso:'',musc:'',visc:'',tmb:''},ex:Object.fromEntries(EXS.map(([k,,v])=>[k,v])),pa:blankPa(),an:blankAn(),hg:{der:'',izq:''},dx:[],ci:{obs:'',aha:'',ana:''}}}
+function blankD(){return{motivo:'',enc:ENC.map(()=>({r:'',t:''})),aha:AHAQ.map(()=>({r:'',t:''})),apt:{v:'',t:''},gaq:blankGaq(),sv:{tas:'',tad:'',fcb:'',fcm:'',sat:'',pab:''},co:{peso:'',talla:'',graso:'',musc:'',visc:'',tmb:''},ex:Object.fromEntries(EXS.map(([k,,v])=>[k,v])),pa:blankPa(),an:blankAn(),st:{},hg:{der:'',izq:''},dx:[],ci:{obs:'',aha:'',ana:''}}}
 function emptyGrid(){return Object.fromEntries(GR.map(([k])=>[k,[0,0,0,0,0,0]]))}
 const pat=id=>S.pts.find(p=>p.id===id);
 const cons=id=>S.cs.find(c=>c.id===id);
@@ -656,8 +657,14 @@ function missing(c,k){const d=c.d,m=[],p=c.pat,a=ageAt(p.nac,c.fecha);
  if(k==='an'){AN_ALL.forEach(([f,l,u])=>{if(!ok(d.an[f]))m.push(`${l} (${u==='mm'?'pliegue':'perímetro o diámetro'})`)})}
  if(k==='pa'){const pa=d.pa;if(!pa.none&&!pa.res.length&&!pa.sol.length)m.push('Exámenes o “Sin estudios en esta consulta”');pa.res.forEach((x,i)=>{if(!x.ex)m.push(`Examen ${i+1} de resultados`);else if(!String(x.interp||'').trim())m.push(`Interpretación de ${x.ex}`)});pa.sol.forEach((x,i)=>{if(!x.ex)m.push(`Examen solicitado ${i+1}`)})}
  if(k==='dx'){if(!d.dx.length)m.push('Al menos un diagnóstico');else if(!d.dx.some(x=>x.pr))m.push('Diagnóstico principal')}
- if(k==='ci')[['obs','Observaciones'],['aha','Clasificación AHA'],['ana','Análisis']].forEach(([f,l])=>{if(!d.ci[f].trim())m.push(l)});
+ if(k==='ci'&&!d.ci.ana.trim())m.push('Análisis y conducta');
  return m}
+const ST_REQ=['pac','mot','dx','ci'],ST_L={na:'No aplica',ne:'No evaluado',pe:'Pendiente'};
+const wp=c=>c.pat?c:{...c,pat:pat(c.pid)};
+const stMark=(c,k)=>{c=wp(c);const v=c.d.st&&c.d.st[k];return v&&!ST_REQ.includes(k)&&(missing(c,k).length||k==='ex')?ST_L[v]:''};
+const stList=c=>stepsOf(wp(c)).filter(([k])=>stMark(c,k)).map(([k,l])=>[l,stMark(c,k)]);
+const stP=(c,k)=>`<p class="tx" style="color:#5A6B7E"><b>${stMark(c,k)}.</b> Sección marcada así al cierre; no se registra como normal.</p>`;
+const secOk=(c,k)=>!missing(c,k).length||!!stMark(c,k);
 function improbable(k,f,v){const def=(NUMF[k]||[]).find(x=>x[0]===f);if(!def||!ok(v))return'';const n=num(v),[lo,hi]=def[3];if(n>=lo&&n<=hi)return'';
  if(f==='talla'&&n>=80&&n<=230)return`¿Quisiste decir ${fx(n/100,2)} m? La talla va en metros. Puedes seguir.`;
  for(const q of[10,100])if(n/q>=lo&&n/q<=hi)return`Valor fuera de lo habitual. ¿Quisiste decir ${fx(n/q,q===10?0:1)}? No bloquea.`;
@@ -913,17 +920,50 @@ ${q.trim()&&L.length?`<button class="lnk xs" style="margin-top:6px" data-a="set"
 ${q.trim()&&(!L.length||S.ui.dxnOpen)?dxNewForm(q.trim()):''}</div>
 <div class="col" style="gap:8px"><b class="sm">Diagnósticos de esta consulta</b>${c.d.dx.map((x,i)=>`<div class="card flat row" style="padding:10px 12px;flex-wrap:nowrap"><input type="radio" name="pr" ${x.pr?'checked':''} data-a="dxPr" data-i="${i}" aria-label="Principal">${tag(x.c,'az')}<span class="sm" style="flex:1">${esc(x.t)}${x.pr?' <b class="xs">· principal</b>':''}</span><select class="in" style="width:auto;height:34px;font-size:13.5px" data-b="d.dx.${i}.tipo"><option ${x.tipo==='Impresión diagnóstica'?'selected':''}>Impresión diagnóstica</option><option ${x.tipo==='Confirmado'?'selected':''}>Confirmado</option></select><button class="btn ter ico" data-a="dxDel" data-i="${i}" aria-label="Quitar">${ic('x',16)}</button></div>`).join('')||'<div class="sm mut">Aún no hay diagnósticos.</div>'}
 <p class="xs mut">El círculo marca el principal. Se guardan el código y el título tal como están hoy en la tabla.</p></div>`}
-function stCi(c){const st=stepsOf(c),ai=st.findIndex(([k])=>k==='aha'),a=c.d.apt;return`${sec('Cierre de la consulta','Observaciones, clasificación AHA y análisis. Después, cerrar y firmar.')}<div class="card tint row sp" style="padding:12px 16px;margin-bottom:12px;gap:10px"><div><div class="xs mut">Aptitud deportiva · de la Encuesta AHA</div><div class="sm"><b>${a.v?esc(aptL(c.d)):'Sin definir'}</b>${a.v&&a.t?' · '+esc(a.t):''}</div></div><button class="btn sec sm" data-a="goStep" data-i="${ai}">${a.v?'Cambiar':'Definir'}</button></div><div class="f"><label class="lb" for="ci-obs">Observaciones</label><textarea class="in ${c.d.ci.obs.trim()?'':'miss'}" id="ci-obs" data-b="d.ci.obs">${esc(c.d.ci.obs)}</textarea></div>
-<div class="f"><label class="lb" for="ci-aha">Clasificación AHA</label><select class="in ${c.d.ci.aha?'':'miss'}" id="ci-aha" data-b="d.ci.aha"><option value="">Elegir</option>${AHA.map(x=>`<option ${x===c.d.ci.aha?'selected':''}>${x}</option>`).join('')}</select></div>
-<div class="f"><label class="lb" for="ci-ana">Análisis</label><textarea class="in ${c.d.ci.ana.trim()?'':'miss'}" id="ci-ana" data-b="d.ci.ana">${esc(c.d.ci.ana)}</textarea></div>`}
+function ciSum(c){const d=c.d,p=c.pat,R=p.nac&&p.sexo?calc(c,p,S.cfg):[],G=g=>R.filter(r=>r.g===g);
+ const line=(l,v,sm,sub)=>`<div class="row sp" style="padding:10px 0;border-bottom:1px solid var(--n200);flex-wrap:nowrap;gap:12px"><div style="min-width:0"><div class="sm">${l}</div>${sub?`<div class="xs mut" style="margin-top:2px">${sub}</div>`:''}</div><div class="row" style="gap:8px;flex:none">${v?`<b class="sm num">${v}</b>`:''}${sm||''}</div></div>`;
+ const worst=L=>L.some(r=>r.s==='rg')?'rg':L.some(r=>r.s==='al')?'al':'ok';
+ const blk=(k,t,sub,chip,body)=>{const mk=k&&stMark(c,k);if(mk){chip=sem(mk,'na');body=body||''}else if(k&&k!=='ex'&&missing(c,k).length)chip=sem('Incompleta','al');return`<div class="card" style="padding:0;margin-top:10px;overflow:hidden"><div class="row sp" style="padding:12px 18px;background:var(--a50);border-bottom:${body?'1px solid var(--n200)':'0'};gap:10px"><div><b>${t}</b>${sub?`<span class="xs mut"> · ${sub}</span>`:''}</div>${chip||''}</div>${body?`<div style="padding:2px 18px 6px">${body}</div>`:''}</div>`};
+ const rows=L=>L.map(r=>line(esc(r.l),esc(r.v),sem(r.c,r.s))).join('');
+ // encuesta
+ const Y=d.enc.map((e,i)=>[e,i]).filter(([e,i])=>e.r==='si'&&encOn(c,i)),al=Y.filter(([,i])=>ENC_ALERTA.includes(i)).length,ans=d.enc.some(e=>e.r);
+ let h=blk('enc','Encuesta pre-participativa',ans?`${Y.length} respuesta${Y.length===1?'':'s'} Sí`:'sin responder',ans?sem(al?`${al} alerta${al>1?'s':''}`:'Sin alertas',al?'rg':'ok'):sem('Sin responder','na'),Y.map(([e,i])=>line(esc(ENC[i]),'Sí',ENC_ALERTA.includes(i)?sem('Alerta','rg'):'',esc(e.t))).join(''));
+ if(embOn(c)){const n=gaqSi(d.gaq);h+=blk('emb','Embarazo · GAQ-P',d.gaq.fpp?gaqWkT(d.gaq,c.fecha):'',sem(gaqCL(d.gaq)||(n?`${n} en Sí`:'Sin conclusión'),d.gaq.con.v==='val'?'al':d.gaq.con.v?'ok':'na'),'')}
+ // AHA
+ const na=ahaSi(d),A=d.aha.map((e,i)=>[e,i]).filter(([e])=>e.r==='si'),av=d.apt.v;
+ h+=blk('aha','Encuesta AHA y aptitud',d.aha.some(e=>e.r)?`${na} de ${AHAQ.length} en Sí o alterado`:'sin responder',av?sem(aptL(d),APT_S[av]):sem('Aptitud sin definir','na'),A.map(([e,i])=>line(esc(AHAQ[i][0]),ahaR(i,'si'),sem('Alerta','rg'),esc(e.t))).join('')+(av?line('Aptitud deportiva',esc(aptL(d)),'',d.apt.t?esc(d.apt.t):''):''));
+ // exámenes
+ const pa=d.pa,RS=paResL(pa),SL=paSolL(pa),nA=RS.filter(x=>x.r==='a').length;
+ h+=blk('pa','Exámenes',pa.none?'sin estudios en esta consulta':`${RS.length} resultado${RS.length===1?'':'s'} · ${SL.length} solicitado${SL.length===1?'':'s'}`,pa.none||(!RS.length&&!SL.length)?sem('Sin estudios','na'):sem(nA?`${nA} alterado${nA>1?'s':''}`:RS.length?'Sin alterados':'Solo solicitados',nA?'rg':RS.length?'ok':'na'),RS.map(x=>line(`${esc(x.ex)}${x.fecha?' · '+fdn(x.fecha):''}`,'',x.r?sem(EXR[x.r],x.r==='a'?'rg':'ok'):sem('Sin resultado','na'),esc(x.interp))).join('')+(SL.length?line('Solicitados',SL.map(x=>esc(x.ex)).join(', '),''):''));
+ // composición
+ const CO=[...R.filter(r=>['imc','graso','musc','visc'].includes(r.k)),...R.filter(r=>r.k==='ygr')];
+ const anM=stMark(c,'an');
+ h+=blk('co','Grasa corporal y composición','',CO.length?sem(worst(CO)==='ok'?'Normal':worst(CO)==='al'?'Revisar':'Alerta',worst(CO)):sem('Sin datos','na'),rows(CO)+(anM?line('Antropometría ISAK','—',sem(anM,'na')):''));
+ // pruebas
+ const HG=G('Handgrip');
+ h+=blk('hg','Pruebas funcionales',HG.length&&p.sexo?`${p.sexo==='H'?'hombre':'mujer'} de ${ageAt(p.nac,c.fecha)} años`:'',HG.length?sem(HG.filter(r=>r.s!=='ok').length?`${HG.filter(r=>r.s!=='ok').length} por mejorar`:'Bien',worst(HG)):sem('Sin datos','na'),rows(HG));
+ // signos vitales
+ const SV=G('Signos vitales'),SVo=SV.filter(r=>r.s==='al'||r.s==='rg');
+ h+=blk('sv','Signos vitales',SV.length?(SVo.length?`${SVo.length} fuera de rango`:'ninguno fuera de rango'):'',SV.length?sem(SVo.length?'Revisar':'Normal',SVo.length?worst(SVo):'ok'):sem('Sin datos','na'),rows(SVo));
+ return h}
+function stCi(c){const st=stepsOf(c).filter(([k])=>k!=='ci'&&k!=='crec');
+ const est=st.map(([k,l])=>{const m=missing(c,k),req=ST_REQ.includes(k),v=(c.d.st||{})[k];
+  const right=!m.length&&k!=='ex'?'<span class="xs mut">Completa</span>':req?`<span class="row" style="gap:8px">${sem('Obligatoria','rg')}<button class="btn ter sm" data-a="goStep" data-i="${stepsOf(c).findIndex(x=>x[0]===k)}">Completar</button></span>`:`<div class="seg" role="group" aria-label="Estado de ${l}">${Object.entries(ST_L).map(([kk,ll])=>`<button class="${v===kk?'on':''}" aria-pressed="${v===kk}" data-a="stSet" data-k="${k}" data-v="${kk}">${ll}</button>`).join('')}</div>`;
+  return`<div class="row sp" style="padding:10px 0;border-bottom:1px solid var(--n200);gap:10px"><div class="row" style="gap:8px;min-width:0;flex:1;flex-wrap:nowrap">${!m.length&&!(k==='ex'&&v)?`<span style="color:var(--okf);display:inline-flex">${ic('check',16,2.4)}</span>`:`<span style="color:var(--alf);display:inline-flex">${ic('alert',16)}</span>`}<button class="lnk sm" style="color:inherit;text-decoration:none;white-space:nowrap;flex-shrink:0" data-a="goStep" data-i="${stepsOf(c).findIndex(x=>x[0]===k)}">${l}</button>${k==='ex'&&!m.length?`<span class="xs mut" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">· ${v?'no se registrará como normal':'sin marcar queda como registrado'}</span>`:''}${m.length?`<span class="xs mut" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">· ${esc(m.length>2?m.slice(0,2).join(', ')+` y ${m.length-2} más`:m.join(', '))}</span>`:''}</div>${right}</div>`}).join('');
+ return`${sec('Cierre de la consulta','')}
+<div class="xs mut" style="margin:6px 0 0;font-weight:600;letter-spacing:.04em;text-transform:uppercase">Lo que encontré</div>${ciSum(c)}
+<div class="card" style="padding:16px 18px;margin-top:18px"><div class="xs mut" style="margin:0 0 4px;font-weight:600;letter-spacing:.04em;text-transform:uppercase">Estado de las secciones</div><p class="xs mut" style="margin:0 0 6px">Puedes cerrar sin llenar todo. Marca cómo queda lo que falta: en la historia aparecerá así, nunca como normal. Paciente, motivo, diagnóstico y análisis son obligatorios.</p>${est}</div>
+<div class="card" style="padding:16px 18px;margin-top:12px"><div class="xs mut" style="margin:0 0 8px;font-weight:600;letter-spacing:.04em;text-transform:uppercase">Cierre de la médica</div>
+<div class="f"><label class="lb" for="ci-ana">Análisis y conducta</label><textarea class="in ${c.d.ci.ana.trim()?'':'miss'}" id="ci-ana" rows="3" data-b="d.ci.ana">${esc(c.d.ci.ana)}</textarea></div>
+<div class="f" style="margin-top:10px"><label class="lb" for="ci-obs">Observaciones <span class="pv">opcional</span></label><textarea class="in" id="ci-obs" rows="2" data-b="d.ci.obs">${esc(c.d.ci.obs)}</textarea></div></div>`}
 function resPanel(c,R){if(S.fold){const ok_=R.filter(r=>r.s==='ok').length,al=R.filter(r=>r.s==='al'||r.s==='rg').length;return`<div class="foldbar" data-a="fold" role="button" tabindex="0" aria-label="Abrir resultados">${ic('back',16)}<span class="v">Resultados en vivo · ${R.length}</span><span class="dot" style="background:var(--okf)"></span><b class="xs" style="color:var(--okf)">${ok_}</b><span class="dot" style="background:#B7791F"></span><b class="xs" style="color:var(--alf)">${al}</b></div>`}
  const gs=[...new Set(R.map(r=>r.g))];const a=ageAt(c.pat.nac,c.fecha);
  return`<div class="res"><div class="row sp"><h2 style="font-size:18px">Resultados en vivo</h2><button class="btn sec ico" data-a="fold" aria-label="Plegar panel" title="Plegar">${ic('chev',16)}</button></div><div class="xs mut">${isNaN(a)?'':a+' años · '}${c.pat.sexo==='H'?'Hombre':c.pat.sexo==='M'?'Mujer':'Sexo sin definir'}</div>
  ${R.length?gs.map(g=>`<div class="grp">${g}</div>`+R.filter(r=>r.g===g).map(r=>{const pv=prevOf(c,r.k);return`<div class="rr"><div class="t"><span class="mut">${r.l}</span><b>${esc(r.v)}</b></div><div class="s">${sem(r.c,r.s)}<span class="xs mut">${pv&&pv!==r.v?'antes '+esc(pv.replace(/ (mmHg|lpm|kg\/m²|kg|cm|%)$/,'')):pv?'=':''}</span></div></div>`}).join('')).join(''):'<p class="sm mut" style="margin-top:12px">Los resultados aparecen al escribir los datos.</p>'}
 </div>`}
 function live(){const c=curC();if(!c||c.estado!=='borrador'||S.view!=='consulta')return;const st=stepsOf(c);const R=c.pat.nac&&c.pat.sexo?calc(c,c.pat,S.cfg):[];
- const done=st.filter(([k])=>!missing(c,k).length).length;
- const el=$('#steps');if(el)el.innerHTML=st.map(([k,l],i)=>{const m=missing(c,k).length===0;return`<button class="step ${i===c.paso?'cur':''} ${m&&i!==c.paso?'done':''} ${k==='crec'?'auto':''}" data-a="goStep" data-i="${i}" title="${m?'Completa':'Faltan datos'}"><i>${m&&i!==c.paso?ic('check',13,3):i+1}</i>${l}</button>`}).join('');
+ const done=st.filter(([k])=>secOk(c,k)).length;
+ const el=$('#steps');if(el)el.innerHTML=st.map(([k,l],i)=>{const m=secOk(c,k);return`<button class="step ${i===c.paso?'cur':''} ${m&&i!==c.paso?'done':''} ${k==='crec'?'auto':''}" data-a="goStep" data-i="${i}" title="${m?'Completa':'Faltan datos'}"><i>${m&&i!==c.paso?ic('check',13,3):i+1}</i>${l}</button>`}).join('');
  const pg=$('#prog');if(pg)pg.style.width=(done/st.length*100)+'%';const cn=$('#cnt');if(cn)cn.textContent=`${done} de ${st.length} secciones completas`;
  const rs=$('#res');if(rs)rs.innerHTML=resPanel(c,R);const wz=$('#wz');if(wz)wz.classList.toggle('fold',!!S.fold);
  document.querySelectorAll('[data-h]').forEach(h=>{const[g,f]=h.dataset.h.split('.');const imp=improbable(g,f,c.d[g][f]);const map={tas:'ta',tad:'ta',fcb:'fcb',fcm:'fcm',sat:'sat',pab:'pab',peso:'imc',talla:'imc',graso:'graso',musc:'musc',visc:'visc',der:'hgd',izq:'hgi'};const r=R.find(x=>x.k===map[f]);h.className='hint'+(imp?' al':'');h.innerHTML=imp?esc(imp):r&&f!=='peso'&&f!=='talla'&&f!=='tmb'?sem(r.c,r.s):''});
@@ -1050,7 +1090,7 @@ function anWeb(c,full){const R=anCalc(c.d,pat(c.pid));if(!R)return'<p class="sm 
  return`<div class="mtg">${mt('% grasa · Yuhasz',fx(R.pg),'%')}${mt('% óseo',fx(R.po),'%')}${mt('% muscular',fx(R.pm),'%')}${mt('% residual',fx(R.pr),'%')}</div><div class="mtg" style="margin-top:10px">${mt('Índice AKS',fx(R.aks,2),'')}${mt('Masa corporal activa',fx(R.mca),'kg')}${mt('Peso ideal por composición',fx(R.pic),'kg')}${mt('Exceso de grasa',fx(R.exc),'kg')}</div>
 <div class="g2" style="align-items:center;margin-top:10px"><div><div class="xs mut">Somatotipo Heath-Carter</div><div class="sm" style="margin-top:4px"><b>${fx(R.endo)} – ${fx(R.meso)} – ${fx(R.ecto)}</b> · ${R.cat}</div><div class="xs mut" style="margin-top:4px">Somatocarta X ${fx(R.x)}, Y ${fx(R.y)}</div></div><div style="display:flex;justify-content:center">${somCarta(R,220)}</div></div>`
  +(full?`<div class="xs mut" style="margin:12px 0 4px">Medidas</div><div class="sm">${[['Pliegues (mm)',AN_PL],['Perímetros (cm)',AN_PE],['Diámetros (cm)',AN_DI]].map(([t,L])=>`<div style="margin-top:4px"><b>${t}.</b> ${L.map(([k,l])=>`${l} ${esc(A[k])}`).join(' · ')}</div>`).join('')}</div>`:'')}
-function anPdf(k,c,X,n){const R=anCalc(c.d,X.p),A=c.d.an;if(!R)return'';
+function anPdf(k,c,X,n){const R=anCalc(c.d,X.p),A=c.d.an;if(!R||stMark(c,'an'))return'';
  return`<section>${k.head('Antropometría ISAK','Pliegues, perímetros y diámetros',false)}
 <div class="body top"><h1 class="dk" style="font-size:32pt">Antropometría<br>y somatotipo</h1>
 <div class="cols" style="grid-template-columns:1fr 1fr;margin-top:7mm"><div class="card white"><div class="lab">Composición · 4 componentes</div>${k.table(['Componente','%','kg'],[['Grasa · Yuhasz',fx(R.pg),fx(R.kgG)],['Óseo · Rocha',fx(R.po),fx(R.oKg)],['Muscular',fx(R.pm),fx(R.pm*R.peso/100)],['Residual',fx(R.pr),fx(R.pr*R.peso/100)]],[1,2])}</div>
@@ -1066,6 +1106,7 @@ function ordWeb(c){const X=cCtx(c),{d}=X,L=paSolL(d.pa);
  return dvs('Exámenes solicitados',L.length?L.map((x,i)=>`<div class="enr" style="margin-bottom:4px"><span class="xs num" style="opacity:.7">${String(i+1).padStart(2,'0')}</span><div><div class="sm"><b>${esc(x.ex)}</b> <span class="mut">· ${exaTipo(x.ex)}</span></div>${x.ind?`<div class="xs" style="margin-top:2px">${esc(x.ind)}</div>`:''}</div><b class="xs"></b></div>`).join(''):'<p class="sm mut">Sin exámenes solicitados.</p>',` · ${L.length}`)
  +(d.dx.length?dvs('Diagnóstico',dxW(d)):'')
  +signW(c.firmado?`Emitida ${fd(c.firmado.slice(0,10))} · ${c.firmado.slice(11)}`:'Sin firmar')}
+const dvm=(c,k,t,b,x='',cl)=>{const m=stMark(c,k);return m?dvs(t,`<p class="sm">${tag(m,'na')} <span class="mut">Sección marcada así al cierre; no se registra como normal.${['enc','aha','emb','pa'].includes(k)?' Lo que alcanzó a registrarse:':''}</span></p>`+(['enc','aha','emb','pa'].includes(k)?b:''),' · '+m,cl):dvs(t,b,x,cl)};
 const dvs=(t,b,x='',cl)=>`<details class="acc" ${cl?'':'open'}><summary>${t}<span>${x}</span>${ic('down',16)}</summary><div class="accb">${b}</div></details>`;
 const mts=R=>R.length?`<div class="mtg">${R.map(r=>`<div class="mt"><div class="xs mut">${esc(r.l)}</div><b class="num">${esc(r.v)}</b><div style="margin-top:4px">${sem(r.c,r.s)}</div></div>`).join('')}</div>`:'<p class="sm mut">Sin datos.</p>';
 const kvs=R=>`<div class="kvg">${R.map(([a,b])=>`<div><div class="xs mut">${a}</div><div class="sm">${b}</div></div>`).join('')}</div>`;
@@ -1076,18 +1117,18 @@ function hcWebOld(c){const X=cCtx(c),{p,d}=X,G=g=>X.snap.filter(r=>r.g===g),si=d
  return topW(`Historia ${X.hc} · ${esc(c.tipo)} · consulta ${X.ctl}`,'Evaluación del '+X.fecha,c.estado==='cerrada'?tag('Cerrada','closed'):tag('Borrador','draft'))
  +dvs('Identificación',kvs([['Nombres y apellidos',esc(p.nombre)],['Documento',`${p.tipo} ${docfmt(p.num)}`],['Fecha de nacimiento',fd(p.nac)],['Edad',isNaN(X.a)?'—':X.a+' años'],['Sexo',p.sexo==='M'?'Mujer':'Hombre'],['Teléfono',esc(p.tel||'—')],['Correo',esc(p.email||'—')],['Ocupación',esc(p.ocup||'—')],['EPS',esc(p.eps||'—')]].concat(p.acu?[['Acudiente',`${esc(p.acu.nombre)} · ${esc(p.acu.par)}`]]:[])))
  +dvs('Motivo de consulta',`<p class="sm">${esc(d.motivo)||'—'}</p>`)
- +dvs('Encuesta pre-participativa',`<div>${ENC.map((q,i)=>{const e=d.enc[i]||{},A=ENC_ALERTA.includes(i);if(i===ENC_EMB&&p.sexo!=='M')return'';return`<div class="enr ${e.r==='si'?(A?'rg':'si'):''}"><span class="xs num" style="opacity:.7">${String(i+1).padStart(2,'0')}</span><div><div class="sm">${esc(q)}</div>${e.r==='si'&&e.t?`<div class="xs b" style="margin-top:2px">${esc(e.t)}</div>`:''}</div><b class="xs">${e.r==='si'?'Sí':e.r==='no'?'No':'—'}</b></div>`}).join('')}</div>`,` · ${si} de ${encN(p)} en Sí`)
- +(embOn({pat:p,d})?dvs('Embarazo · GAQ-P',gaqWeb(c,d,true),` · ${gaqSi(d.gaq)} en Sí`):'')
- +dvs('Encuesta AHA · 14 elementos',ahaWeb(d,true),` · ${ahaSi(d)} de ${AHAQ.length} en Sí o Alterado`)
- +dvs('Signos vitales',mts(G('Signos vitales')))
- +dvs('Composición corporal',kvs([['Peso',vOr(d.co.peso,'kg')],['Talla',vOr(d.co.talla,'m')],['TMB por bioimpedancia',vOr(d.co.tmb,'kcal')]])+'<div style="height:10px"></div>'+mts(G('Composición')))
- +dvs('Antropometría ISAK',anWeb(c,true))
- +(G('Crecimiento').length?dvs('Crecimiento · CDC',mts(G('Crecimiento'))):'')
- +dvs('Pruebas funcionales · handgrip',mts(G('Handgrip')))
- +dvs('Examen físico',`<div class="col" style="gap:8px">${EXS.map(([k,l,df])=>`<div class="sm"><b>${l}.</b> ${esc(d.ex[k])||'—'} ${d.ex[k]!==df?tag('Editado','az'):''}</div>`).join('')}</div>`)
- +dvs('Paraclínicos',paWeb(pa),` · ${paResL(pa).length} resultado${paResL(pa).length===1?'':'s'} · ${paSolL(pa).length} solicitado${paSolL(pa).length===1?'':'s'}`)
+ +dvm(c,'enc','Encuesta pre-participativa',`<div>${ENC.map((q,i)=>{const e=d.enc[i]||{},A=ENC_ALERTA.includes(i);if(i===ENC_EMB&&p.sexo!=='M')return'';return`<div class="enr ${e.r==='si'?(A?'rg':'si'):''}"><span class="xs num" style="opacity:.7">${String(i+1).padStart(2,'0')}</span><div><div class="sm">${esc(q)}</div>${e.r==='si'&&e.t?`<div class="xs b" style="margin-top:2px">${esc(e.t)}</div>`:''}</div><b class="xs">${e.r==='si'?'Sí':e.r==='no'?'No':'—'}</b></div>`}).join('')}</div>`,` · ${si} de ${encN(p)} en Sí`)
+ +(embOn({pat:p,d})?dvm(c,'emb','Embarazo · GAQ-P',gaqWeb(c,d,true),` · ${gaqSi(d.gaq)} en Sí`):'')
+ +dvm(c,'aha','Encuesta AHA · 14 elementos',ahaWeb(d,true),` · ${ahaSi(d)} de ${AHAQ.length} en Sí o Alterado`)
+ +dvm(c,'sv','Signos vitales',mts(G('Signos vitales')))
+ +dvm(c,'co','Composición corporal',kvs([['Peso',vOr(d.co.peso,'kg')],['Talla',vOr(d.co.talla,'m')],['TMB por bioimpedancia',vOr(d.co.tmb,'kcal')]])+'<div style="height:10px"></div>'+mts(G('Composición')))
+ +dvm(c,'an','Antropometría ISAK',anWeb(c,true))
+ +(G('Crecimiento').length?dvm(c,'crec','Crecimiento · CDC',mts(G('Crecimiento'))):'')
+ +dvm(c,'hg','Pruebas funcionales · handgrip',mts(G('Handgrip')))
+ +dvm(c,'ex','Examen físico',`<div class="col" style="gap:8px">${EXS.map(([k,l,df])=>`<div class="sm"><b>${l}.</b> ${esc(d.ex[k])||'—'} ${d.ex[k]!==df?tag('Editado','az'):''}</div>`).join('')}</div>`)
+ +dvm(c,'pa','Paraclínicos',paWeb(pa),` · ${paResL(pa).length} resultado${paResL(pa).length===1?'':'s'} · ${paSolL(pa).length} solicitado${paSolL(pa).length===1?'':'s'}`)
  +dvs('Diagnósticos · CIE-10',dxW(d))
- +dvs('Cierre',kvs([['Clasificación AHA',esc(ci.aha)||'—']])+`<div class="sm" style="margin-top:10px"><b>Observaciones.</b> ${esc(ci.obs)||'—'}</div><div class="sm" style="margin-top:6px"><b>Análisis.</b> ${esc(ci.ana)||'—'}</div>`)
+ +dvs('Cierre',(stList(c).length?kvs(stList(c)):'')+`<div class="sm" style="margin-top:10px"><b>Observaciones.</b> ${esc(ci.obs)||'—'}</div><div class="sm" style="margin-top:6px"><b>Análisis.</b> ${esc(ci.ana)||'—'}</div>`)
  +dvs('Adendas',c.adendas.length?c.adendas.map(a=>`<div class="sm" style="margin-top:4px"><b>${fd(a.f.slice(0,10))} ${a.f.slice(11)}</b> · ${esc(a.t)}</div>`).join(''):'<p class="sm mut">Sin adendas.</p>')
  +signW(c.firmado?`Firmada ${fd(c.firmado.slice(0,10))} · ${c.firmado.slice(11)}<br>Registro inmodificable`:'Sin firmar')}
 function infWeb(c){const X=cCtx(c),{p,d}=X,pc=X.prevC,ci=d.ci||{};
@@ -1102,16 +1143,16 @@ function infWeb(c){const X=cCtx(c),{p,d}=X,pc=X.prevC,ci=d.ci||{};
  +dvs(pc?'Tu evolución':'Tu punto de partida',`<div class="mtg">${kp('Peso',x=>num(x.d.co.peso),'kg')}${kp('IMC',imcF,'kg/m²','imc')}${kp('% graso',x=>num(x.d.co.graso),'%','graso')}${kp('% músculo',x=>num(x.d.co.musc),'%','musc')}</div>`)
  +dvs('Lectura de la médica',`<blockquote class="dvq">${esc(ci.ana)||'Pendiente del cierre de la consulta.'}</blockquote>`)
  +dvs('Motivo de consulta',`<p class="sm">${esc(d.motivo)||'—'}</p>`)
- +dvs('Encuesta pre-participativa',yes.length?yes.map(([e,i])=>`<div class="enr ${ENC_ALERTA.includes(i)?'rg':'si'}" style="margin-bottom:4px">${ic(ENC_ALERTA.includes(i)?'alert':'info',15)}<div><div class="sm">${esc(ENC[i])}</div>${e.t?`<div class="xs b">${esc(e.t)}</div>`:''}</div><b class="xs">Sí</b></div>`).join(''):'<p class="sm mut">Todas las respuestas fueron No.</p>',` · ${yes.length} de ${encN(p)} en Sí`)
- +(embOn({pat:p,d})?dvs('Embarazo · GAQ-P',gaqWeb(c,d,false),` · ${gaqSi(d.gaq)} en Sí`):'')
- +dvs('Encuesta AHA',ahaWeb(d,false),` · ${ahaSi(d)} alerta${ahaSi(d)===1?'':'s'}`)
- +dvs('Signos vitales',mts(X.snap.filter(r=>r.g==='Signos vitales')))
+ +dvm(c,'enc','Encuesta pre-participativa',yes.length?yes.map(([e,i])=>`<div class="enr ${ENC_ALERTA.includes(i)?'rg':'si'}" style="margin-bottom:4px">${ic(ENC_ALERTA.includes(i)?'alert':'info',15)}<div><div class="sm">${esc(ENC[i])}</div>${e.t?`<div class="xs b">${esc(e.t)}</div>`:''}</div><b class="xs">Sí</b></div>`).join(''):'<p class="sm mut">Todas las respuestas fueron No.</p>',` · ${yes.length} de ${encN(p)} en Sí`)
+ +(embOn({pat:p,d})?dvm(c,'emb','Embarazo · GAQ-P',gaqWeb(c,d,false),` · ${gaqSi(d.gaq)} en Sí`):'')
+ +dvm(c,'aha','Encuesta AHA',ahaWeb(d,false),` · ${ahaSi(d)} alerta${ahaSi(d)===1?'':'s'}`)
+ +dvm(c,'sv','Signos vitales',mts(X.snap.filter(r=>r.g==='Signos vitales')))
  +dvs('Composición y fuerza',`<div class="scroll"><table><thead><tr><th>Indicador</th><th class="r">Hoy</th><th class="r">${pc?fd(pc.fecha).slice(0,5):'Anterior'}</th><th class="r">Cambio</th></tr></thead><tbody>${cr('Peso',x=>num(x.d.co.peso),'kg')}${cr('IMC',imcF,'')}${cr('% graso',x=>num(x.d.co.graso),'%')}${cr('% músculo',x=>num(x.d.co.musc),'%')}${cr('Grasa visceral',x=>num(x.d.co.visc),'',0)}${cr('Perímetro abdominal',x=>num(x.d.sv.pab),'cm',0)}${cr('Handgrip derecha',x=>num(x.d.hg.der),'kg')}${cr('Handgrip izquierda',x=>num(x.d.hg.izq),'kg')}</tbody></table></div>`)
- +(anCalc(d,p)?dvs('Antropometría y somatotipo',anWeb(c,false)):'')
+ +(anCalc(d,p)?dvm(c,'an','Antropometría y somatotipo',anWeb(c,false)):'')
  +pls
- +(paResL(d.pa).length||paSolL(d.pa).length?dvs('Exámenes',paWeb(d.pa,1)):'')
+ +(paResL(d.pa).length||paSolL(d.pa).length?dvm(c,'pa','Exámenes',paWeb(d.pa,1)):'')
  +dvs('Diagnósticos',dxW(d))
- +dvs('Conducta',`<div class="sm"><b>Observaciones.</b> ${esc(ci.obs)||'—'}</div><div class="sm" style="margin-top:6px"><b>Clasificación AHA.</b> ${esc(ci.aha)||'—'}</div>`)
+ +dvs('Conducta',`<div class="sm"><b>Observaciones.</b> ${esc(ci.obs)||'—'}</div>${stList(c).length?`<div class="sm" style="margin-top:6px"><b>No evaluado en esta consulta.</b> ${stList(c).map(([l,m])=>`${l} (${m.toLowerCase()})`).join(' · ')}</div>`:''}`)
  +signW(c.firmado?`Firmado ${fd(c.firmado.slice(0,10))} · ${c.firmado.slice(11)}`:'Sin firmar')}
 function planWeb(pl){const t=targets(pl),s=totals(pl),menu=pl.menu||genMenu(pl),ms=pl.req.meals;
  return topW(`Plan de alimentación · v${pl.ver} · desde la consulta del ${fd((cons(pl.cid)||{}).fecha)}`,pl.aprob?'Aprobado el '+fd(pl.aprob):'Borrador',tag({aprobado:'Vigente',reemplazado:'Reemplazado',borrador:'Borrador'}[pl.estado],{aprobado:'ok',reemplazado:'',borrador:'draft'}[pl.estado]))
@@ -1178,17 +1219,17 @@ function hcWeb(c){const X=cCtx(c),{p,d}=X,G=g=>X.snap.filter(r=>r.g===g),pa=d.pa
  return`<div class="idbar"><div style="flex:1;min-width:0"><div class="xs mut">Identificación</div><div class="sm">${idsum}</div></div><button class="btn ter sm" data-a="set" data-k="eid" data-val="${S.ui.eid?'':'1'}">${S.ui.eid?'Ocultar ficha':'Ver ficha completa'}</button></div>`
  +(S.ui.eid?`<div class="idfull">${kvs([['Nombres y apellidos',esc(p.nombre)],['Documento',`${p.tipo} ${docfmt(p.num)}`],['Fecha de nacimiento',fd(p.nac)],['Edad',isNaN(X.a)?'—':X.a+' años'],['Sexo',p.sexo==='M'?'Mujer':'Hombre'],['Teléfono',esc(p.tel||'—')],['Correo',esc(p.email||'—')],['Ocupación',esc(p.ocup||'—')],['EPS',esc(p.eps||'—')]].concat(p.acu?[['Acudiente',`${esc(p.acu.nombre)} · ${esc(p.acu.par)} · ${esc(p.acu.tel)}`]]:[]))}</div>`:'')
  +`<div class="lead"><div class="dvh">Motivo de consulta</div><p>${esc(d.motivo)||'—'}</p>${ci.ana?`<div class="dvh" style="margin-top:16px">Resumen clínico</div><p>${esc(ci.ana)}</p>`:''}${d.dx.length?`<div style="margin-top:12px">${dxW(d)}</div>`:''}</div>`
- +dvs('Encuesta pre-participativa',(yes.length?yes.map(row).join(''):`<p class="sm mut">Las ${encN(p)} respuestas fueron No.</p>`)+(full?`<div style="margin-top:6px">${E.filter(([e])=>e.r!=='si').map(row).join('')}</div>`:'')+`<button class="lnk sm" style="margin-top:10px" data-a="set" data-k="eenc" data-val="${full?'':'1'}">${full?'Ocultar las respuestas No':`Mostrar las ${encN(p)} preguntas completas`}</button>`,` · ${yes.length} de ${encN(p)} en Sí`)
- +(embOn({pat:p,d})?dvs('Embarazo · GAQ-P',gaqWeb(c,d,full),` · ${gaqSi(d.gaq)} en Sí`):'')
- +dvs('Encuesta AHA · 14 elementos',ahaWeb(d,full),` · ${ahaSi(d)} de ${AHAQ.length} en Sí o Alterado`)
- +dvs('Signos vitales',mts(G('Signos vitales')))
- +dvs('Composición corporal',kvs([['Peso',vOr(d.co.peso,'kg')],['Talla',vOr(d.co.talla,'m')],['TMB por bioimpedancia',vOr(d.co.tmb,'kcal')]])+'<div style="height:10px"></div>'+mts(G('Composición')))
- +dvs('Antropometría ISAK',anWeb(c,true))
- +(G('Crecimiento').length?dvs('Crecimiento · CDC',mts(G('Crecimiento'))):'')
- +dvs('Pruebas funcionales · handgrip',mts(G('Handgrip')))
- +dvs('Examen físico',`<div class="col" style="gap:8px">${EXS.map(([k,l,df])=>`<div class="sm"><b>${l}.</b> ${esc(d.ex[k])||'—'} ${d.ex[k]!==df?tag('Editado','az'):''}</div>`).join('')}</div>`,'',1)
- +dvs('Paraclínicos',paWeb(pa),` · ${paResL(pa).length} resultado${paResL(pa).length===1?'':'s'} · ${paSolL(pa).length} solicitado${paSolL(pa).length===1?'':'s'}`,!paResL(pa).length&&!paSolL(pa).length)
- +dvs('Cierre',kvs([['Clasificación AHA',esc(ci.aha)||'—']])+`<div class="sm" style="margin-top:10px"><b>Observaciones.</b> ${esc(ci.obs)||'—'}</div>`)
+ +dvm(c,'enc','Encuesta pre-participativa',(yes.length?yes.map(row).join(''):`<p class="sm mut">Las ${encN(p)} respuestas fueron No.</p>`)+(full?`<div style="margin-top:6px">${E.filter(([e])=>e.r!=='si').map(row).join('')}</div>`:'')+`<button class="lnk sm" style="margin-top:10px" data-a="set" data-k="eenc" data-val="${full?'':'1'}">${full?'Ocultar las respuestas No':`Mostrar las ${encN(p)} preguntas completas`}</button>`,` · ${yes.length} de ${encN(p)} en Sí`)
+ +(embOn({pat:p,d})?dvm(c,'emb','Embarazo · GAQ-P',gaqWeb(c,d,full),` · ${gaqSi(d.gaq)} en Sí`):'')
+ +dvm(c,'aha','Encuesta AHA · 14 elementos',ahaWeb(d,full),` · ${ahaSi(d)} de ${AHAQ.length} en Sí o Alterado`)
+ +dvm(c,'sv','Signos vitales',mts(G('Signos vitales')))
+ +dvm(c,'co','Composición corporal',kvs([['Peso',vOr(d.co.peso,'kg')],['Talla',vOr(d.co.talla,'m')],['TMB por bioimpedancia',vOr(d.co.tmb,'kcal')]])+'<div style="height:10px"></div>'+mts(G('Composición')))
+ +dvm(c,'an','Antropometría ISAK',anWeb(c,true))
+ +(G('Crecimiento').length?dvm(c,'crec','Crecimiento · CDC',mts(G('Crecimiento'))):'')
+ +dvm(c,'hg','Pruebas funcionales · handgrip',mts(G('Handgrip')))
+ +dvm(c,'ex','Examen físico',`<div class="col" style="gap:8px">${EXS.map(([k,l,df])=>`<div class="sm"><b>${l}.</b> ${esc(d.ex[k])||'—'} ${d.ex[k]!==df?tag('Editado','az'):''}</div>`).join('')}</div>`,'',1)
+ +dvm(c,'pa','Paraclínicos',paWeb(pa),` · ${paResL(pa).length} resultado${paResL(pa).length===1?'':'s'} · ${paSolL(pa).length} solicitado${paSolL(pa).length===1?'':'s'}`,!paResL(pa).length&&!paSolL(pa).length)
+ +dvs('Cierre',(stList(c).length?kvs(stList(c)):'')+`<div class="sm" style="margin-top:10px"><b>Observaciones.</b> ${esc(ci.obs)||'—'}</div>`)
  +dvs('Adendas',c.adendas.length?c.adendas.map(a=>`<div class="sm" style="margin-top:4px"><b>${fd(a.f.slice(0,10))} ${a.f.slice(11)}</b> · ${esc(a.t)}</div>`).join(''):'<p class="sm mut">Sin adendas.</p>',` · ${c.adendas.length}`,!c.adendas.length)
  +signW(c.firmado?`Firmada ${fd(c.firmado.slice(0,10))} · ${c.firmado.slice(11)}<br>Registro inmodificable`:'Sin firmar')}
 function vGenerar(){const p=pat(S.prm.p);const cs=S.cs.filter(c=>c.pid===p.id&&c.estado==='cerrada').sort((a,b)=>b.fecha.localeCompare(a.fecha));const bor=S.cs.find(c=>c.pid===p.id&&c.estado==='borrador');const c=cons(S.ui.gc)&&cons(S.ui.gc).pid===p.id?cons(S.ui.gc):cs[0];const v=vigente(p.id),pb=S.pls.find(x=>x.pid===p.id&&x.estado==='borrador');const g=S.ui.gsel||(S.ui.gsel={informe:true,hc:true,plan:!!v,orden:true});const ns=c?paSolL(c.d.pa).length:0;
@@ -1259,10 +1300,10 @@ function vConfig(){const s=S.prm.s||'bar';let body='';const E=S.ui.ce||(S.ui.ce=
 <div class="col" style="gap:16px"><div class="tabs cfgtabs" role="tablist">${CFGS.map(([k,l])=>`<button role="tab" aria-selected="${k===s}" class="${k===s?'on':''}" data-a="cfgsec" data-s="${k}">${l}</button>`).join('')}</div><div class="card col">${body}</div></div>`}
 /* ---------- Diálogos ---------- */
 function vModal(){const m=S.modal;if(!m)return'';let h='';
- if(m.t==='firmar'){const c=curC(),st=stepsOf(c);const miss=st.map(([k,l],i)=>[l,i,missing(c,k)]).filter(x=>x[2].length);const R=calc(c,c.pat,S.cfg);
+ if(m.t==='firmar'){const c=curC(),st=stepsOf(c);const miss=st.map(([k,l],i)=>[l,i,secOk(c,k)?[]:ST_REQ.includes(k)?missing(c,k):['marca si no aplica, no se evaluó o queda pendiente']]).filter(x=>x[2].length);const R=calc(c,c.pat,S.cfg);
   h=`<div class="row sp"><h2>Cerrar y firmar la consulta</h2><button class="btn ter ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div><p class="sm">Después de firmar no podrás editar esta consulta. Para corregir un dato agregarás una adenda fechada.</p>
   <div class="card flat sm col" style="gap:4px"><div class="row sp"><span>Secciones completas</span><b>${st.length-miss.length} de ${st.length}</b></div><div class="row sp"><span>Diagnósticos</span><b>${c.d.dx.length}${c.d.dx.find(x=>x.pr)?' · principal '+c.d.dx.find(x=>x.pr).c:''}</b></div><div class="row sp"><span>Respuestas Sí en la encuesta</span><b>${c.d.enc.filter(e=>e.r==='si').length}</b></div><div class="row sp"><span>Alertas AHA</span><b>${ahaSi(c.d)} de ${AHAQ.length}</b></div><div class="row sp"><span>Aptitud deportiva</span><b>${esc(aptL(c.d)||'Sin definir')}</b></div><div class="row sp"><span>Firma</span><b>Dra. María Isabel Saavedra · Médica del deporte, MSc Nutrición</b></div></div>
-  ${miss.length?`<div class="note rg col" style="gap:6px;align-items:stretch"><b>Para firmar, todas las secciones deben estar completas. Falta:</b>${miss.map(([l,i,ms])=>`<div class="sm"><button class="lnk" data-a="goStep" data-i="${i}" data-close="1">${l}</button>: ${esc(ms.join(', '))}</div>`).join('')}</div>`:`<div class="note ok">${ic('check')}<span>Todo está completo. ${R.filter(r=>r.s==='rg').length?R.filter(r=>r.s==='rg').length+' resultados en rojo quedarán en el informe.':''}</span></div>`}
+  ${miss.length?`<div class="note rg col" style="gap:6px;align-items:stretch"><b>Para firmar falta:</b>${miss.map(([l,i,ms])=>`<div class="sm"><button class="lnk" data-a="goStep" data-i="${i}" data-close="1">${l}</button>: ${esc(ms.join(', '))}</div>`).join('')}</div>`:`<div class="note ok">${ic('check')}<span>${st.filter(([k])=>stMark(c,k)).length?st.filter(([k])=>stMark(c,k)).map(([k,l])=>`${l}: ${stMark(c,k).toLowerCase()}`).join(' · ')+'. ':'Todo está completo. '}${R.filter(r=>r.s==='rg').length?R.filter(r=>r.s==='rg').length+' resultados en rojo quedarán en el informe.':''}</span></div>`}
   <p class="xs mut">Al firmar verás los pasos siguientes: revisar entregables o hacer el plan de alimentación.</p>
   <div class="row" style="justify-content:flex-end"><button class="btn sec" data-a="close">Volver</button><button class="btn" data-a="doFirmar" ${miss.length?'disabled':''}>${ic('sign',16)}Cerrar y firmar</button></div>`}
  if(m.t==='adenda')h=`<div class="row sp"><h2>Agregar adenda</h2><button class="btn ter ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div><p class="sm mut">La adenda corrige o complementa sin modificar lo firmado. Queda con fecha y autor.</p><textarea class="in" id="adt" rows="5" placeholder="Ej. Se corrige el resultado de ferritina: 19 ng/mL."></textarea><div class="row" style="justify-content:flex-end"><button class="btn sec" data-a="close">Cancelar</button><button class="btn" data-a="doAdenda">Guardar adenda</button></div>`;
@@ -1468,9 +1509,9 @@ ${g.p4?`<p class="tx" style="margin:2mm 0 0;font-size:8pt"><b>Otra preocupación
  const sv=grp('Signos vitales'),co=[['Peso',vOr(d.co.peso,'kg'),''],['Talla',vOr(d.co.talla,'m'),''],...grp('Composición'),['TMB por bioimpedancia',vOr(d.co.tmb,'kcal'),'']],hg=grp('Handgrip'),cr=grp('Crecimiento');
  P.push(`<section class="gray">${k.head('Mediciones','Clasificación automática al cierre',false)}
 <div class="body top"><div class="sn dk">03 <b></b></div><h1 class="dk" style="font-size:32pt">Signos vitales<br>y composición</h1>
-<div class="card white" style="margin-top:7mm"><div class="lab">Signos vitales</div>${sv.length?k.table(['Indicador','Valor','Clasificación'],sv,[1,2]):`<p class="tx">${NA}</p>`}</div>
-<div class="cols" style="grid-template-columns:1.25fr 1fr;margin-top:5mm"><div class="card white"><div class="lab">Composición corporal · bioimpedancia</div>${k.table(['Indicador','Valor','Clasif.'],co,[1,2])}</div>
-<div class="col"><div class="card white"><div class="lab">Handgrip · dinamometría</div>${hg.length?k.table(['','Valor','Clasif.'],hg,[1,2]):`<p class="tx">${NA}</p>`}</div>
+<div class="card white" style="margin-top:7mm"><div class="lab">Signos vitales</div>${stMark(c,'sv')?stP(c,'sv'):sv.length?k.table(['Indicador','Valor','Clasificación'],sv,[1,2]):`<p class="tx">${NA}</p>`}</div>
+<div class="cols" style="grid-template-columns:1.25fr 1fr;margin-top:5mm"><div class="card white"><div class="lab">Composición corporal · bioimpedancia</div>${stMark(c,'co')?stP(c,'co'):k.table(['Indicador','Valor','Clasif.'],co,[1,2])}</div>
+<div class="col"><div class="card white"><div class="lab">Handgrip · dinamometría</div>${stMark(c,'hg')?stP(c,'hg'):hg.length?k.table(['','Valor','Clasif.'],hg,[1,2]):`<p class="tx">${NA}</p>`}</div>
 <div class="card ${cr.length?'white':'c10'}"><div class="lab">Crecimiento</div>${cr.length?k.table(['','Percentil','Clasif.'],cr,[1,2]):'<p class="tx" style="font-size:8pt">No aplica: las curvas CDC de IMC, talla y peso para la edad se incluyen solo en menores de 20 años.</p>'}</div></div></div>
 <p class="note">Los resultados conservan los baremos vigentes al momento de la firma. Un cambio posterior en Configuración no modifica este registro.</p></div>${k.foot(N())}</section>`);
  {const ap=anPdf(k,c,X,N());if(ap)P.push(ap)}
@@ -1478,8 +1519,8 @@ ${g.p4?`<p class="tx" style="margin:2mm 0 0;font-size:8pt"><b>Otra preocupación
  const pa=d.pa||{};
  P.push(`<section>${k.head('Examen físico y paraclínicos','Por sistemas',false)}
 <div class="body top"><div class="sn dk">04 <b></b></div><h1 class="dk" style="font-size:32pt">Examen físico<br>y paraclínicos</h1>
-<div class="exg" style="margin-top:7mm">${ex}</div>
-<div class="lab" style="margin-top:7mm">Paraclínicos · resultados</div>${paResL(pa).length?k.table(['Examen','Fecha','Resultado','Interpretación de la médica'],paResL(pa).map(x=>[`<b>${esc(x.ex)}</b>`,x.fecha?fdn(x.fecha):'—',x.r?k.pill(EXR[x.r],x.r==='a'?'rg':'ok'):'—',esc(x.interp)||'—'])):'<p class="tx" style="font-size:8pt">Sin resultados en esta consulta.</p>'}
+${stMark(c,'ex')?`<div style="margin-top:7mm">${stP(c,'ex')}</div>`:`<div class="exg" style="margin-top:7mm">${ex}</div>`}
+<div class="lab" style="margin-top:7mm">Paraclínicos · resultados</div>${stMark(c,'pa')?stP(c,'pa'):paResL(pa).length?k.table(['Examen','Fecha','Resultado','Interpretación de la médica'],paResL(pa).map(x=>[`<b>${esc(x.ex)}</b>`,x.fecha?fdn(x.fecha):'—',x.r?k.pill(EXR[x.r],x.r==='a'?'rg':'ok'):'—',esc(x.interp)||'—'])):'<p class="tx" style="font-size:8pt">Sin resultados en esta consulta.</p>'}
 <div class="lab" style="margin-top:5mm">Exámenes solicitados</div>${paSolL(pa).length?k.table(['Examen','Tipo','Indicación'],paSolL(pa).map(x=>[`<b>${esc(x.ex)}</b>`,exaTipo(x.ex),esc(x.ind)||'—'])):'<p class="tx" style="font-size:8pt">Ninguno.</p>'}
 <div class="lab" style="margin-top:5mm">Adjuntos</div><p class="tx" style="font-size:8pt">${paResL(pa).filter(x=>x.file).length?paResL(pa).filter(x=>x.file).map(x=>esc(x.file.n)).join(' · '):'Sin adjuntos.'}</p></div>${k.foot(N())}</section>`);
  const ci=d.ci||{},aha=(ci.aha||'').split(' · ');
@@ -1487,7 +1528,7 @@ ${g.p4?`<p class="tx" style="margin:2mm 0 0;font-size:8pt"><b>Otra preocupación
 <div class="body top"><div class="sn dk">05 <b></b></div><h1 class="dk" style="font-size:32pt">Diagnóstico,<br>análisis y conducta</h1>
 <div class="lab" style="margin-top:7mm">Diagnósticos · CIE-10</div>${d.dx.length?k.table(['Código','Título','Tipo','Rol'],d.dx.map(x=>[`<span class="disp">${esc(x.c)}</span>`,esc(x.t),esc(x.tipo),k.pill(x.pr?'Principal':'Relacionado',x.pr?'az':'al')]),[3]):`<p class="tx">${NA}</p>`}
 <div class="cols" style="grid-template-columns:1.3fr 1fr;margin-top:7mm"><div><div class="lab">Observaciones</div><p class="tx">${esc(ci.obs)||NA}</p><div class="lab" style="margin-top:5mm">Análisis</div><p class="tx">${esc(ci.ana)||NA}</p></div>
-<div class="col"><div class="card blue"><div class="lab">Clasificación AHA</div><div class="disp bigd" style="font-size:22pt">${esc(aha[0]||'—')}</div><p>${esc(aha[1]||'Sin clasificar.')}</p></div></div></div>
+<div class="col"><div class="card blue"><div class="lab">Estado de las secciones</div>${stList(c).length?stList(c).map(([l,m])=>`<p style="margin:0 0 1mm"><b>${l}:</b> ${m.toLowerCase()}</p>`).join(''):'<p>Todas las secciones se evaluaron.</p>'}</div></div></div>
 <div class="lab" style="margin-top:7mm">Adendas</div>${c.adendas.length?c.adendas.map(a=>`<p class="tx" style="font-size:8pt"><b>${fd(a.f.slice(0,10))} ${a.f.slice(11)}</b> · Dra. Saavedra · ${esc(a.t)}</p>`).join(''):'<p class="tx" style="font-size:8pt;color:#5A6B7E">Sin adendas. Una adenda corrige o complementa sin modificar lo firmado y queda con fecha, hora y autora.</p>'}
 <div style="margin-top:9mm">${k.sign(c,X.borr)}</div></div>${k.foot(N())}</section>`);
  P.push(k.back('Historia clínica completa','Documento de la historia clínica, reservado por ley (Ley 23 de 1981 y Resolución 1995 de 1999). Se conserva mínimo 15 años. Protegido con contraseña.',N()));
@@ -1519,14 +1560,14 @@ function infPdfHtml(c){const X=cCtx(c),{p,d,g}=X,k=pdfKit(p,'Informe de consulta
  // anamnesis
  const yes=d.enc.map((e,i)=>[e,i]).filter(([e])=>e.r==='si'),al=yes.filter(([,i])=>ENC_ALERTA.includes(i)).length;
  const sv=X.snap.filter(r=>r.g==='Signos vitales');
- const exEd=EXS.filter(([kk,,def])=>d.ex[kk]&&d.ex[kk]!==def),exTxt=EXS.map(([kk,l])=>`<b>${l}:</b> ${esc(d.ex[kk])||'—'}`).join(' ');
+ const exEd=EXS.filter(([kk,,def])=>d.ex[kk]&&d.ex[kk]!==def),exTxt=stMark(c,'ex')?'Sección marcada así al cierre; no se registra como normal.':EXS.map(([kk,l])=>`<b>${l}:</b> ${esc(d.ex[kk])||'—'}`).join(' ');
  P.push(`<section>${k.hero('inf-ana',72,'02','Escuchar antes de medir','','Anamnesis y examen físico',`${esc(c.tipo)} · ${X.fecha}`)}
 <div class="body"><div class="lab">Motivo de consulta</div><p class="tx">${esc(d.motivo)||NA}</p>
 <div class="lab" style="margin-top:6mm">Encuesta pre-participativa · ${yes.length} de ${encN(p)} respuestas Sí · ${al?`<span style="color:#9B2C2C">${al} alerta${al>1?'s':''}</span>`:'sin alertas'}</div>
 ${yes.length?k.table(['Pregunta','Detalle'],yes.slice(0,6).map(([e,i])=>[esc(ENC[i])+(ENC_ALERTA.includes(i)?' <span class="alr">Alerta</span>':''),esc(e.t)||'—'])):'<p class="tx">Todas las respuestas fueron No.</p>'}
 ${embOn({pat:p,d})?`<div class="lab" style="margin-top:5mm">Embarazo · ${gaqWkT(d.gaq,c.fecha)} · GAQ-P ${gaqSi(d.gaq)} en Sí · <span style="color:${d.gaq.con.v==='val'?'#9B2C2C':'#2F6B4F'}">${esc(gaqCL(d.gaq)||'sin conclusión')}</span></div>${gaqSi(d.gaq)?`<p class="tx" style="margin:1mm 0 0">${gaqYes(d.gaq).map(([e,,t])=>esc(t)+(e.t?': '+esc(e.t):'')).join('; ')}</p>`:''}`:''}<div class="lab" style="margin-top:5mm">Encuesta AHA · ${ahaSi(d)} de ${AHAQ.length} en Sí o alterado · <span style="color:${(d.apt&&APT_S[d.apt.v])==='ok'?'#2F6B4F':'#9B2C2C'}">Aptitud: ${esc(aptL(d)||'sin definir')}</span></div>${d.apt&&d.apt.v&&d.apt.t?`<p class="tx" style="margin:1mm 0 0">${esc(APT_T[d.apt.v])}: ${esc(d.apt.t)}</p>`:''}${ahaSi(d)?k.table(['Elemento','Detalle'],d.aha.map((e,i)=>[e,i]).filter(([e])=>e.r==='si').slice(0,4).map(([e,i])=>[`${AHAQ[i][0]} <span class="alr">${ahaR(i,'si')}</span>`,esc(e.t)||'—'])):''}
-<div class="lab" style="margin-top:6mm">Signos vitales</div><div class="sv">${sv.length?sv.map(r=>`<div><div class="lab">${r.l}</div><div class="big sm" style="font-size:13pt">${r.v}</div><div class="kp">${k.pill(r.c.split(' · ')[0],r.s)}</div></div>`).join(''):`<div>${NA}</div>`}</div>
-<div class="card c10" style="margin-top:5mm"><div class="lab">Examen físico${exEd.length?` · ${exEd.length} hallazgo${exEd.length>1?'s':''} editado${exEd.length>1?'s':''}`:' · sin alteraciones'}</div><p class="tx" style="font-size:7.6pt">${exTxt}</p></div></div>${k.foot(N())}</section>`);
+<div class="lab" style="margin-top:6mm">Signos vitales</div><div class="sv">${stMark(c,'sv')?`<div>${stMark(c,'sv')}</div>`:sv.length?sv.map(r=>`<div><div class="lab">${r.l}</div><div class="big sm" style="font-size:13pt">${r.v}</div><div class="kp">${k.pill(r.c.split(' · ')[0],r.s)}</div></div>`).join(''):`<div>${NA}</div>`}</div>
+<div class="card c10" style="margin-top:5mm"><div class="lab">Examen físico${stMark(c,'ex')?' · '+stMark(c,'ex').toLowerCase():exEd.length?` · ${exEd.length} hallazgo${exEd.length>1?'s':''} editado${exEd.length>1?'s':''}`:' · sin alteraciones'}</div><p class="tx" style="font-size:7.6pt">${exTxt}</p></div></div>${k.foot(N())}</section>`);
  // composición
  const row=(l,f,u,dd=1)=>{const b=f(c),a=pc?f(pc):NaN;return[l,isNaN(b)?'—':`${fx(b,dd)} ${u}`,isNaN(a)?'—':fx(a,dd),isNaN(a)||isNaN(b)?'—':`<span class="up">${b-a>0?'+':b-a<0?'−':''}${fx(Math.abs(b-a),dd)}</span>`]};
  const imcF=x=>{const w=num(x.d.co.peso),h=num(x.d.co.talla);return w>0&&h>0?w/(h*h):NaN};
@@ -1560,7 +1601,7 @@ ${pc&&!isNaN(num(c.d.co.graso))&&!isNaN(num(pc.d.co.graso))?`<div class="quote">
 <div class="body top"><div class="sn dk">${sec().padStart(2,'0')} <b></b></div><h1 class="dk">Lo que sigue<br>para ${esc(first)}</h1>
 <div class="lab" style="margin-top:9mm">Impresión diagnóstica · CIE-10</div>${d.dx.length?k.table(['Código','Descripción','Tipo'],d.dx.map(x=>[`<span class="disp">${esc(x.c)}</span>`,esc(x.t),k.pill(x.pr?'Principal':esc(x.tipo),x.pr?'az':'al')]),[2]):`<p class="tx">${NA}</p>`}
 <div class="cols" style="grid-template-columns:1.25fr 1fr;margin-top:9mm"><div><div class="lab">Observaciones</div><p class="tx">${esc(ci.obs)||NA}</p><div class="lab" style="margin-top:5mm">Conducta</div><p class="tx">${esc(ci.ana)||NA}</p>${paSolL(d.pa).length?`<div class="lab" style="margin-top:5mm">Exámenes solicitados</div><p class="tx">${paSolL(d.pa).map(x=>`<b>${esc(x.ex)}</b>${x.ind?' · '+esc(x.ind):''}`).join('<br>')}</p><p class="tx" style="font-size:7.6pt;opacity:.8">Van también en la Orden de exámenes.</p>`:''}</div>
-<div><div class="card blue"><div class="lab">Clasificación AHA</div><div class="disp bigd" style="font-size:22pt">${esc((ci.aha||'—').split(' · ')[0])}</div><p>${esc((ci.aha||'').split(' · ')[1]||'Sin clasificar.')}</p></div></div></div>
+<div>${stList(c).length?`<div class="card blue"><div class="lab">No evaluado en esta consulta</div>${stList(c).map(([l,m])=>`<p style="margin:0 0 1mm"><b>${l}:</b> ${m.toLowerCase()}</p>`).join('')}</div>`:''}</div></div>
 ${k.sign(c,X.borr)}</div>${k.foot(N())}</section>`);
  P.push(k.back('Contraportada','Este documento contiene información clínica reservada (Ley 23 de 1981 y Resolución 1995 de 1999). Protegido con contraseña.',N()));
  return k.done(P)}
@@ -1645,7 +1686,7 @@ const A={
  goStep:d=>{const c=curC();c.paso=Number(d.i);if(d.close)S.modal=null;S._top=true;render()},
  saveC:()=>{const c=curC();const had=!!c.pid;if(ensurePat(c)){log('Guardó borrador',c.pat.nombre,'Consulta del '+fd(c.fecha));if(had)toast('Borrador guardado.');render()}else toast('Borrador guardado. Para crear el paciente faltan nombre, fecha de nacimiento y sexo.')},
  firmar:()=>{S.modal={t:'firmar'};render()},
- doFirmar:()=>{const c=curC();if(stepsOf(c).some(([k])=>missing(c,k).length))return;if(!ensurePat(c)){toast('Faltan nombre, fecha de nacimiento o sexo del paciente.');return}
+ doFirmar:()=>{const c=curC();if(stepsOf(c).some(([k])=>!secOk(c,k)))return;if(!ensurePat(c)){toast('Faltan nombre, fecha de nacimiento o sexo del paciente.');return}
   c.snap=calc(c,c.pat,S.cfg);c.estado='cerrada';c.firmado=now();log('Cerró y firmó consulta',c.pat.nombre,'Consulta del '+fd(c.fecha));S.modal=null;nav('consulta',{c:c.id,recien:1})},
  fill:()=>{const c=curC(),p=c.pat,D=c.d,e=(o,k,v)=>{if(!String(o[k]??'').trim())o[k]=v};
   e(p,'nombre','Paciente de prueba');e(p,'nac','1990-06-15');e(p,'sexo','M');e(p,'tel','300 555 0100');e(p,'email','prueba@correo.com');e(p,'ocup','Deportista recreativo');e(p,'eps','EPS de prueba');
@@ -1673,6 +1714,7 @@ const A={
  ahaNo:()=>{const c=curC();c.d.aha.forEach(e=>{if(!e.r)e.r='no'});render()},
  apt:d=>{const c=curC();c.d.apt.v=d.val;render()},
  exReset:d=>{const c=curC();c.d.ex[d.k]=EXS.find(x=>x[0]===d.k)[2];render()},
+ stSet:d=>{const c=curC();c.d.st=c.d.st||{};c.d.st[d.k]=c.d.st[d.k]===d.v?'':d.v;render()},
  paNone:()=>{const c=curC();c.d.pa.none=!c.d.pa.none;render()},
  paR:d=>{const c=curC(),x=c.d.pa.res[+d.i];if(x){x.r=x.r===d.v?'':d.v;render()}},
  paAdd:d=>{const c=curC(),pa=c.d.pa;pa.none=false;if(d.t==='sol')pa.sol.push({id:uid('s'),ex:'',ind:''});else pa.res.push({id:uid('r'),ex:'',fecha:'',r:'',file:null,interp:''});S.ui.paTab=d.t;render();const L=document.querySelectorAll(`select[data-b^="d.pa.${d.t}."]`);if(L.length)L[L.length-1].focus()},
