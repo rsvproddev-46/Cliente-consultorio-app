@@ -1,5 +1,5 @@
 /* Service worker generado por herramientas/publicar.py — no editar a mano. */
-const CACHE = 'consultorio-v2';
+const CACHE = 'consultorio-v3';
 const ARCHIVOS = [
   "./",
   "ent/Historia_Clinica_Completa_MIS.pdf",
@@ -18,20 +18,20 @@ const ARCHIVOS = [
   "ent/hcc-5.jpg",
   "ent/hcc-6.jpg",
   "ent/hcc-7.jpg",
+  "ent/img/avatar.jpg",
   "ent/img/doc-back.jpg",
   "ent/img/doc-cover.jpg",
-  "ent/img/avatar.jpg",
   "ent/img/firma.png",
-  "ent/img/logo-azul.svg",
-  "ent/img/logo-blanco.svg",
-  "ent/img/monograma-azul.svg",
-  "ent/img/monograma-blanco.svg",
   "ent/img/hc-id.jpg",
   "ent/img/inf-act.jpg",
   "ent/img/inf-ana.jpg",
   "ent/img/inf-co.jpg",
   "ent/img/inf-plan.jpg",
   "ent/img/inf-res.jpg",
+  "ent/img/logo-azul.svg",
+  "ent/img/logo-blanco.svg",
+  "ent/img/monograma-azul.svg",
+  "ent/img/monograma-blanco.svg",
   "ent/img/pl-back.jpg",
   "ent/img/pl-cover.jpg",
   "ent/img/pl-rec.jpg",
@@ -58,7 +58,7 @@ const ARCHIVOS = [
   "iconos/maskable-512.png",
   "index.html",
   "manifest.webmanifest",
-  "publicacion.js?v=2"
+  "publicacion.js?v=3"
 ];
 
 self.addEventListener('install', e => {

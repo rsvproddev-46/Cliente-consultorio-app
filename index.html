@@ -367,8 +367,8 @@ table{font-size:13.5px}td{padding:9px 8px}th{padding:8px}td b{white-space:normal
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="iconos/icon-192.png">
-<script>window.__PUB={"version": 2, "fecha": "10 dic 2026, 7:49 p. m.", "artefacto": "1796950115-f469"}</script>
-<script src="publicacion.js?v=2" defer></script>
+<script>window.__PUB={"version": 3, "fecha": "18 dic 2026, 10:05 p. m.", "artefacto": "1797649426-b027"}</script>
+<script src="publicacion.js?v=3" defer></script>
 <!-- PUBLICACION:fin -->
 </head>
 <body><div id="app"></div>
@@ -729,7 +729,7 @@ function vInicio(){const h=new Date().getHours(),sal=h<12?'Buenos días':h<19?'B
  const bor=S.cs.filter(c=>c.estado==='borrador'),pb=S.pls.filter(p=>p.estado==='borrador'),es=S.ents.filter(e=>e.estado==='generado'),cw=S.pts.filter(p=>!p.arch&&!p.cons.wa);
  const rec=[...S.cs].filter(c=>c.estado==='cerrada').sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(c=>c.pid).filter((v,i,a)=>a.indexOf(v)===i).slice(0,5).map(pat);
  const li=(t,s,a,extra='')=>`<button class="drop-li" data-a="${a.a}" ${Object.entries(a).filter(([k])=>k!=='a').map(([k,v])=>`data-${k}="${v}"`).join(' ')} style="display:flex;width:100%;align-items:center;gap:10px;padding:10px 0;border:0;border-bottom:1px solid var(--n100);background:none;text-align:left;cursor:pointer"><div style="flex:1"><b>${esc(t)}</b><div class="xs mut">${s}</div></div>${extra}${ic('chev',16)}</button>`;
- return`<div class="hd"><div><h1>${sal}, doctora</h1><div class="sub">Hoy es ${fdl(today())}. Esto quedó pendiente.</div></div></div>
+ return`<div class="hd"><div><h1>${sal}, doctora</h1><div class="sub"><b>Hoy es ${fdl(today())}. Esto quedó pendiente.</b></div></div></div>
 <div class="g2" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)"><div class="col">
 <div class="card"><h3>Empezar por el documento</h3><div style="height:12px"></div>
 <form class="row" data-f="quick" style="align-items:end"><div class="f" style="width:110px"><label class="lb" for="qt">Tipo</label><select class="in" id="qt"><option>CC</option><option>TI</option><option>CE</option><option>PA</option></select></div><div class="f" style="flex:1;min-width:160px"><label class="lb" for="qn">Número de documento</label><input class="in" id="qn" inputmode="numeric" placeholder="Ej. 1144208537"></div><button class="btn" type="submit">${ic('plus',16)}Nueva consulta</button></form></div>
