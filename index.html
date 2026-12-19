@@ -908,7 +908,7 @@ function resPanel(c,R){if(S.fold){const ok_=R.filter(r=>r.s==='ok').length,al=R.
  const gs=[...new Set(R.map(r=>r.g))];const a=ageAt(c.pat.nac,c.fecha);
  return`<div class="res"><div class="row sp"><h2 style="font-size:18px">Resultados en vivo</h2><button class="btn sec ico" data-a="fold" aria-label="Plegar panel" title="Plegar">${ic('chev',16)}</button></div><div class="xs mut">${isNaN(a)?'':a+' años · '}${c.pat.sexo==='H'?'Hombre':c.pat.sexo==='M'?'Mujer':'Sexo sin definir'}</div>
  ${R.length?gs.map(g=>`<div class="grp">${g}</div>`+R.filter(r=>r.g===g).map(r=>{const pv=prevOf(c,r.k);return`<div class="rr"><div class="t"><span class="mut">${r.l}</span><b>${esc(r.v)}</b></div><div class="s">${sem(r.c,r.s)}<span class="xs mut">${pv&&pv!==r.v?'antes '+esc(pv.replace(/ (mmHg|lpm|kg\/m²|kg|cm|%)$/,'')):pv?'=':''}</span></div></div>`}).join('')).join(''):'<p class="sm mut" style="margin-top:12px">Los resultados aparecen al escribir los datos.</p>'}
- <p class="xs mut" style="margin-top:10px">El sistema propone; la médica decide.</p></div>`}
+</div>`}
 function live(){const c=curC();if(!c||c.estado!=='borrador'||S.view!=='consulta')return;const st=stepsOf(c);const R=c.pat.nac&&c.pat.sexo?calc(c,c.pat,S.cfg):[];
  const done=st.filter(([k])=>!missing(c,k).length).length;
  const el=$('#steps');if(el)el.innerHTML=st.map(([k,l],i)=>{const m=missing(c,k).length===0;return`<button class="step ${i===c.paso?'cur':''} ${m&&i!==c.paso?'done':''} ${k==='crec'?'auto':''}" data-a="goStep" data-i="${i}" title="${m?'Completa':'Faltan datos'}"><i>${m&&i!==c.paso?ic('check',13,3):i+1}</i>${l}</button>`}).join('');
