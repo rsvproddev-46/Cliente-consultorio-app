@@ -651,7 +651,8 @@ const pnExTxt=pl=>(pl.pref&&pl.pref.ex||[]).map(k=>(PREFS.find(p=>p[0]===k)||[''
 const pnHora=(pl,i)=>(pl.req.horas||[])[i]||HORAS[pl.req.meals[i]]||'';
 /* plan de versiones anteriores al catálogo nuevo */
 const OLDC={rec:'recs',pes:'pesar',pos:'postres',inf:'infus',fue:'fuera',sup:'supl',act:'act',gen:'recs2',leg:'legal'};
-function migPlans(){(S.pls||[]).forEach(pl=>{if(pl.v2)return;pl.v2=1;
+function pnCustom(){GR.forEach(([g])=>{PCAT[g]=PCAT[g].filter(f=>f[8]!=='c');((S.cfg.foods||{})[g]||[]).forEach(f=>PCAT[g].push(f))})}
+function migPlans(){pnCustom();(S.pls||[]).forEach(pl=>{if(pl.v2)return;pl.v2=1;
  pl.modo=pl.modo==='plantilla'?'tpl':pl.modo?'man':null;if(pl.tpl&&!TPL.find(x=>x.id===pl.tpl))pl.tpl=pl.modo==='tpl'?'base':null;
  pl.req.mm=pl.req.mm||'kcal';pl.req.horas=pl.req.meals.map(m=>HORAS[m]||'');pl.req.snk=pl.req.meals.map((m,i)=>/Media|Pre entreno|Merienda|Algo|Refrigerio/.test(m)?i:-1).filter(i=>i>=0);
  pl.pref=pl.pref||{ex:[],pu:[]};const oc=pl.cont||{};pl.cont=Object.fromEntries(CONT.map(([k])=>[k,true]));Object.entries(OLDC).forEach(([a,b])=>{if(oc[a]===false)pl.cont[b]=false});
@@ -1165,7 +1166,7 @@ ${pl.req.meals.map((m,i)=>`<div class="card flat col pmeal"><div class="row sp">
 function vSwap(){const sw=S.ui.swap;if(!sw||S.view!=='plan')return'';const pl=curPl();if(!pl||!pl.mn)return'';const[i,o,j]=sw,it=((pl.mn[i]||[])[o]||{items:[]}).items[j];if(!it)return'';
  const list=pnAllowed(pl,it.g,i),base=pnSnack(pl,i)&&pnSnackN(pl,it.g)?PCAT[it.g].filter(f=>f[7]==='s'):PCAT[it.g].filter(f=>f[7]!=='s'),hid=base.filter(f=>!pnOk(pl,f)).length;
  return`<div class="modal" data-a="swapX" style="place-items:stretch end;padding:0"><aside class="drawer" role="dialog" aria-label="Cambiar alimento"><div class="row sp" style="padding:18px 20px 8px;flex-wrap:nowrap;align-items:flex-start"><div><h2>Cambiar ${esc(it.n.toLowerCase())}</h2><p class="xs mut">${GRK[it.g][1]}${pnSnack(pl,i)&&pnSnackN(pl,it.g)?' para snack':''} · ${fh(it.c)} intercambio${it.c===1?'':'s'}. ${hid?`Se ocultaron ${hid} por las exclusiones del paciente.`:'Sin alimentos ocultos por exclusiones.'}</p></div><button class="btn ter ico" data-a="swapX" aria-label="Cerrar">${ic('x')}</button></div>
-<div class="bd"><ul class="sl">${list.map(f=>{const x={g:it.g,n:f[0],c:it.c},r=pnRaw(x);return`<li><button class="${f[0]===it.n?'cur':''}" data-a="swapPick" data-k="${PCAT[it.g].indexOf(f)}"><b>${esc(f[0])}${f[4]?'<span class="mx">*</span>':''}${f[6]?' <span class="tag al nv">Por validar</span>':''}</b><span class="xs mut">${esc(pnPortion(x))}${r?' · '+r:''}${f[4]?` · también aporta ${MIXT[f[4]]}`:''}</span></button></li>`}).join('')}</ul></div></aside></div>`}
+<div class="bd">${pnAddForm(pl,it.g,i)}<ul class="sl">${list.map(f=>{const x={g:it.g,n:f[0],c:it.c},r=pnRaw(x);return`<li><button class="${f[0]===it.n?'cur':''}" data-a="swapPick" data-k="${PCAT[it.g].indexOf(f)}"><b>${esc(f[0])}${f[4]?'<span class="mx">*</span>':''}${f[6]?' <span class="tag al nv">Por validar</span>':''}${f[8]==='c'?' <span class="tag az nv">Agregado</span>':''}</b><span class="xs mut">${esc(pnPortion(x))}${r?' · '+r:''}${f[4]?` · también aporta ${MIXT[f[4]]}`:''}</span></button></li>`}).join('')}</ul></div></aside></div>`}
 
 function pCont(pl){return`${sec('Contenidos y actividad física','Todo viene del plan de la doctora; se puede quitar por paciente. La nota legal no se apaga.')}
 <div class="chips">${CONT.map(([k,l])=>`<button class="chip ${pl.cont[k]?'on':''}" data-a="cont" data-k="${k}" ${k==='legal'?'disabled title="La nota legal no se apaga"':''}>${pl.cont[k]?ic('check',14,2.4):''}${l}</button>`).join('')}</div>
@@ -1180,6 +1181,21 @@ ${ch.length?ch.map(([k,m])=>`<div class="note ${k}">${ic('alert')}<span>${esc(m)
 <div class="note tint">${ic('info')}<span>${v?`Al aprobar, la v${v.ver} pasa a reemplazada y la v${pl.ver} queda vigente; los entregables de la v${v.ver} pasan a anulados.`:'Al aprobar, el plan queda vigente.'} Un plan aprobado no se edita: para cambiarlo se crea una versión nueva.</span></div>
 <div class="sm"><b>Forma de creación:</b> ${pl.modo==='tpl'?'Plantilla '+(T?T.n:''):pl.modo==='man'?'Manual':'Sin elegir'} · <b>Comidas:</b> ${pl.req.meals.length} · <b>Exclusiones:</b> ${exs.length?esc(exs.join(', ')):'ninguna'} · <b>Secciones activas:</b> ${CONT.filter(([k])=>pl.cont[k]).length} de ${CONT.length}</div>
 <h3 style="margin-top:8px">Vista previa del entregable</h3>${planPdfView(pl)}`}
+
+const NFT=[['l','Lácteo'],['g','Gluten'],['a','Origen animal'],['p','Pollo'],['r','Res'],['c','Cerdo'],['f','Pescado'],['m','Mariscos'],['h','Huevo'],['n','Frutos secos'],['s','Soya']];
+const NFR=[['','No aplica'],['arroz','Arroz ×0,37'],['pasta','Pasta ×0,43'],['leg','Leguminosas ×0,35'],['papa','Papa ×1,0'],['yuca','Yuca ×0,9'],['pollo','Pollo ×1,37'],['res','Res ×1,43'],['cerdo','Cerdo ×1,41'],['pez','Pescado ×1,32']];
+function pnAddForm(pl,g,i){const G=GRK[g];if(!S.ui.nfOpen)return`<button class="btn sec sm" style="margin:0 0 10px" data-a="nfOpen">${ic('plus',15)}Agregar un alimento nuevo a ${G[1].toLowerCase()}</button>`;
+ const snk=pnSnack(pl,i);
+ return`<div class="card flat col" style="gap:10px;margin-bottom:12px"><div class="row sp"><b class="sm">Nuevo alimento · ${G[1]}</b><button class="btn ter sm" data-a="nfClose">Cancelar</button></div>
+<p class="xs mut">La cantidad es la de 1 intercambio: ${fx(G[2],1).replace(',0','')} g de proteína, ${fx(G[3],1).replace(',0','')} g de grasa y ${G[4]} g de carbohidrato. Queda en el catálogo para todos los planes.</p>
+<div class="f"><label class="lb" for="nf-n">Nombre</label><input class="in" id="nf-n" placeholder="Ej.: Pechuga de pavo a la plancha"></div>
+<div class="g2"><div class="f"><label class="lb" for="nf-g">Cantidad por intercambio</label><div class="inu"><input class="in" id="nf-g" inputmode="numeric" placeholder="Ej.: 70"><span class="u">g o ml</span></div><div class="hint xs mut">Peso listo para comer. Vacío si es una combinación.</div></div>
+<div class="f"><label class="lb" for="nf-m">Medida casera</label><input class="in" id="nf-m" placeholder="Ej.: 1 filete pequeño"></div></div>
+<div class="g2"><div class="f"><label class="lb" for="nf-x">Alimento mixto</label><select class="in" id="nf-x"><option value="">No</option><option value="G">También aporta grasa</option><option value="C">También aporta carbohidrato</option><option value="P">También aporta proteína</option></select></div>
+<div class="f"><label class="lb" for="nf-r">Peso en crudo</label><select class="in" id="nf-r">${NFR.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div></div>
+<div class="f"><span class="lb">Contiene (para las exclusiones)</span><div class="row" style="gap:6px 12px">${NFT.map(([k,l])=>`<label class="sm" style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" id="nf-t-${k}" style="accent-color:var(--a700)">${l}</label>`).join('')}</div></div>
+${PCAT[g].some(f=>f[7]==='s')?`<label class="sm" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="nf-s" ${snk?'checked':''} style="accent-color:var(--a700)">Va en la tabla de snacks</label>`:''}
+<div class="row" style="justify-content:flex-end"><button class="btn" data-a="nfSave">${ic('check',15)}Agregar y usar aquí</button></div></div>`}
 function planRead(pl,t){const s=totals(pl);return`<div class="row sp">${sec(`Plan v${pl.ver} · ${pl.estado==='aprobado'?'vigente':'reemplazado'}`,`Aprobado el ${fd(pl.aprob)}. Solo lectura.`)}${pl.estado==='aprobado'?`<div class="row"><button class="btn sec" data-a="newplan" data-p="${pl.pid}">${ic('pen',16)}Ajustar (crea v${Math.max(...S.pls.filter(x=>x.pid===pl.pid).map(x=>x.ver))+1})</button><button class="btn" data-a="gen" data-p="${pl.pid}">${ic('doc',16)}Generar entregable</button></div>`:''}</div>
 <div class="g3"><div class="kpi card flat"><b>${fx(t.E,0)}</b><span>kcal</span></div><div class="kpi card flat"><b>${fx(s.P,0)} / ${fx(s.G,0)} / ${fx(s.C,0)}</b><span>g de proteína, grasa y carbohidrato</span></div><div class="kpi card flat"><b>${fx(t.lit,1)} L</b><span>agua</span></div></div>
 <div class="scroll"><table><thead><tr><th>Grupo</th>${pl.req.meals.map(m=>`<th class="r">${m}</th>`).join('')}</tr></thead><tbody>${GR.map(g=>`<tr><td class="b sm">${g[1]}</td>${pl.req.meals.map((m,i)=>`<td class="r num">${pl.grid[g[0]][i]?fx(pl.grid[g[0]][i],pl.grid[g[0]][i]%1?1:0):'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
@@ -1924,8 +1940,16 @@ const A={
  regrid:()=>{const pl=curPl();S.ui.hist=(S.ui.hist||[]).concat(JSON.stringify(pl.grid)).slice(-30);pl.grid=pnGen(pl);pl.gridEd=false;if(!pl.mnEd)pl.mn=null;toast('Distribución recalculada desde la meta.');render()},
  mnRg:d=>{const pl=curPl(),i=Number(d.i);pl.rg=pl.rg||{};pl.rg[i]=(pl.rg[i]||0)+1;const a=pnOpt(pl,i,0,pl.rg[i]);pl.mn[i]=[a,pnOpt(pl,i,1,pl.rg[i],a.items)];pl.mnEd=true;render()},
  mnC:d=>{const pl=curPl(),it=pl.mn[+d.i][+d.o].items[+d.j];it.c=Math.max(.5,r2(it.c+Number(d.d)*.5));pl.mnEd=true;render()},
- swap:d=>{S.ui.swap=[+d.i,+d.o,+d.j];render()},
+ swap:d=>{S.ui.swap=[+d.i,+d.o,+d.j];S.ui.nfOpen=false;render()},
  swapX:(d,el,ev)=>{if(ev&&ev.target!==el&&!ev.target.closest('button'))return;S.ui.swap=null;render()},
+ nfOpen:()=>{S.ui.nfOpen=true;render()},
+ nfClose:()=>{S.ui.nfOpen=false;render()},
+ nfSave:()=>{const pl=curPl(),[i,o,j]=S.ui.swap,it=pl.mn[i][o].items[j],g=it.g,v=id=>{const e=$('#'+id);return e?(e.type==='checkbox'?e.checked:e.value.trim()):''};const n=v('nf-n');if(!n){toast('Escribe el nombre del alimento.');return}
+  if(PCAT[g].some(f=>f[0].toLowerCase()===n.toLowerCase())){toast('Ese alimento ya está en el catálogo.');return}
+  const gr=v('nf-g'),q=gr?Math.round(num(gr)):null;if(gr&&!(q>0)){toast('La cantidad debe ser un número mayor que cero.');return}const m=v('nf-m');if(!m&&!q){toast('Escribe la cantidad o la medida casera.');return}
+  const tags=NFT.filter(([k])=>v('nf-t-'+k)).map(([k])=>k).join(' '),f=[n,q,m||(q+' g'),tags,v('nf-x')||0,v('nf-r')||0,0,v('nf-s')?'s':0,'c'];
+  S.cfg.foods=S.cfg.foods||{};(S.cfg.foods[g]=S.cfg.foods[g]||[]).push(f);PCAT[g].push(f);S.ui.nfOpen=false;
+  if(pnOk(pl,f)){it.n=n;pl.mnEd=true;S.ui.swap=null;toast('Alimento agregado al catálogo y usado en esta comida.')}else toast('Alimento agregado al catálogo. No se usó aquí porque choca con las exclusiones del paciente.');render()},
  swapPick:d=>{const pl=curPl(),[i,o,j]=S.ui.swap,it=pl.mn[i][o].items[j];it.n=PCAT[it.g][+d.k][0];pl.mnEd=true;S.ui.swap=null;toast('Alimento cambiado.');render()},
  cell:d=>{const pl=curPl(),r=pl.grid[d.g],i=Number(d.i),v=Math.max(0,r[i]+Number(d.d));if(v===r[i])return;S.ui.hist=(S.ui.hist||[]).concat(JSON.stringify(pl.grid)).slice(-30);r[i]=v;pl.gridEd=true;if(!pl.mnEd)pl.mn=null;render()},
  undo:()=>{const pl=curPl(),h=S.ui.hist||[];if(!h.length)return;pl.grid=JSON.parse(h.pop());if(!pl.mnEd)pl.mn=null;render()},
