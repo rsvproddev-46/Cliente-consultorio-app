@@ -588,15 +588,16 @@ const DEF={pro:[1,0,2,1],alm:[2,1,2,2],gra:[1,1,2,1],lac:[.5,.5,1,0],fru:[1,1,0,
 const PREP=[['PRE entreno: fruta + yogur griego + avena. POST entreno: 3 huevos revueltos con verdura en 1 cdta de aceite + arepa + café.','PRE entreno: papaya + queso rallado + galletas. POST entreno: 3 huevos revueltos con verdura en 1 cdta de aceite + arroz + café.'],['Quesadilla: tortilla + 2 tajadas de queso finesse, con papaya y frutos secos.','Yogur griego con fruta, frutos secos y avena.'],['Mix de verduras (tomate, cebolla, pepino) con aguacate + arroz + proteína a elección + bebida (leche).','Mix de verduras (tomate cherry, espinaca y maicitos) con aguacate + arroz + plátano maduro + lomo de cerdo + bebida (leche).'],['Verduras a elección + arroz + filete de tilapia con 1 cdta de aceite de oliva.','Bowl de verduras + arroz + papa + pollo desmechado con 1 cdta de aceite de oliva.']];
 const MEALS6=['Desayuno','Media mañana','Almuerzo','Pre entreno','Post entreno','Cena'];
 const CONT=[['datos','Datos del paciente'],['control','Control mensual'],['tipos','Tipos de alimentos'],['agua','Agua'],['recs','Recomendaciones para la alimentación'],['pesar','Cómo pesar y usar intercambios'],['tablas','Tablas de intercambio'],['snacks','Snacks'],['postres','Postres saludables'],['infus','Infusiones'],['fuera','Comidas fuera de casa'],['supl','Suplementación y seguimiento'],['act','Actividad física'],['recs2','Recomendaciones generales'],['legal','Nota legal']];
-const SNI={3:[],4:[1],5:[1,3],6:[1,3,5]};
+const SNI={2:[],7:[1,3,4,6],3:[],4:[1],5:[1,3],6:[1,3,5]};
 const MIXT={G:'grasa',C:'carbohidrato',P:'proteína'};
 const RAWF={arroz:.37,pasta:.43,leg:.35,papa:1,yuca:.9,pollo:1.37,res:1.43,cerdo:1.41,pez:1.32};
 const PREFS=[['lac','Sin lácteos','l'],['glu','Sin gluten','g'],['veg','Vegetariano','p r c f m'],['vgn','Vegano','a'],['cer','Sin cerdo','c'],['res','Sin res','r'],['mar','Sin mariscos','m'],['nue','Sin frutos secos','n'],['soy','Sin soya','s'],['hue','Sin huevo','h']];
-const MEALN={3:['Desayuno','Almuerzo','Cena'],4:['Comida 1','Comida 2','Comida 3','Comida 4'],5:['Desayuno','Media mañana','Almuerzo','Algo','Cena'],6:['Desayuno','Media mañana','Almuerzo','Algo','Cena','Refrigerio noche']};
-const HORA={3:['07:00','13:00','19:30'],4:['06:30','10:00','13:30','19:30'],5:['07:00','10:00','13:00','16:30','19:30'],6:['06:30','09:30','12:30','15:30','19:00','21:30']};
+const MEALN={2:['Comida 1','Comida 2'],7:['Desayuno','Media mañana','Almuerzo','Algo','Pre entreno','Cena','Refrigerio noche'],3:['Desayuno','Almuerzo','Cena'],4:['Comida 1','Comida 2','Comida 3','Comida 4'],5:['Desayuno','Media mañana','Almuerzo','Algo','Cena'],6:['Desayuno','Media mañana','Almuerzo','Algo','Cena','Refrigerio noche']};
+const HORA={2:['10:00','18:00'],7:['06:30','09:30','12:30','15:00','17:30','19:30','21:30'],3:['07:00','13:00','19:30'],4:['06:30','10:00','13:30','19:30'],5:['07:00','10:00','13:00','16:30','19:30'],6:['06:30','09:30','12:30','15:30','19:00','21:30']};
 const TPL=[{id:'base',n:'Pérdida de grasa · 4 comidas',d:'El plan de la doctora con su menú: PRE y POST entreno, quesadilla y almuerzo con proteína a elección.',P:119,G:59,C:174,nm:4},
  {id:'rec',n:'Recomposición corporal · 4 comidas',d:'La misma estructura y el mismo menú con más energía y proteína.',P:150,G:70,C:220,nm:4}];
 TPL.forEach(t=>t.E=t.P*4+t.G*9+t.C*4);
+WD[2]={pro:[1,1],alm:[1,1],gra:[1,1],lac:[1,0],fru:[1,1],ver:[1,1]};WD[7]={pro:[1,.5,2,.5,.5,1.5,.3],alm:[1.2,.6,1.4,.5,.6,1.2,.3],gra:[1,.5,1,.5,.3,1,.3],lac:[1,0,0,.5,0,0,.5],fru:[1,1,0,1,1,0,0],ver:[0,0,1,0,0,1,0]};
 const r2=x=>Math.round(x*2)/2;
 const fh=x=>{const v=r2(x),n=Math.floor(v);return v%1?(n?n+'½':'½'):String(n)};
 /* exclusiones */
@@ -624,7 +625,7 @@ function pnGen(pl){const t=targets(pl),n=pl.req.meals.length,nolac=!pnAllowed(pl
  const lac=nolac?0:((pl.pref&&pl.pref.ex||[]).includes('lac')?1:2),ver=3,fru=2;
  const alm=Math.max(0,r2((t.Cg-lac*12-ver*5-fru*15)/15)),pro=Math.max(0,r2((t.Pg-lac*8-ver*2-alm*3)/20)),gra=Math.max(0,r2((t.Gg-lac*1.5-alm-pro*6)/5));
  const tot={pro,alm,gra,lac,fru,ver},T=pl.modo==='tpl'&&n===4?DEF:(WD[n]||WD[4]),g=emptyGrid();
- GR.forEach(([k])=>{const w=T[k].slice(0,n),sw=w.reduce((a,b)=>a+b,0);const row=w.map(x=>sw?r2(tot[k]*x/sw):0);const d=r2(tot[k]-row.reduce((a,b)=>a+b,0)),ix=w.indexOf(Math.max(...w));row[ix]=Math.max(0,r2(row[ix]+d));g[k]=row.concat([0,0,0,0,0,0]).slice(0,6)});return g}
+ GR.forEach(([k])=>{const w=T[k].slice(0,n),sw=w.reduce((a,b)=>a+b,0);const row=w.map(x=>sw?r2(tot[k]*x/sw):0);const d=r2(tot[k]-row.reduce((a,b)=>a+b,0)),ix=w.indexOf(Math.max(...w));row[ix]=Math.max(0,r2(row[ix]+d));g[k]=row.concat([0,0,0,0,0,0]).slice(0,Math.max(6,n))});return g}
 /* menú */
 function pnPick(pl,g,seed,i){const a=pnAllowed(pl,g,i);return a.length?a[Math.abs(seed)%a.length]:null}
 function pnOpt(pl,i,o,rg,prev){const items=[];GR.forEach(([g],gi)=>{const c=pl.grid[g][i];if(c>0){let f=pnPick(pl,g,i*7+o*5+gi*3+rg*11+(o?3:0),i);if(o&&f&&prev){const a=pnAllowed(pl,g,i),p0=prev.find(x=>x.g===g);if(p0&&p0.n===f[0]&&a.length>1)f=a[(a.indexOf(f)+1)%a.length]}if(f)items.push({g,n:f[0],c})}});
@@ -1132,7 +1133,7 @@ ${mm==='kcal'?`<div class="f" style="max-width:280px"><label class="lb" for="fac
 
 function pPref(pl){const n=pl.req.meals.length,ex=pl.pref.ex,cnt=g=>pnAllowed(pl,g).length,low=GR.filter(([g])=>cnt(g)<5);
  return`${sec('Comidas y preferencias','Las exclusiones se aplican al menú, a las sustituciones y a las tablas del documento.')}
-<div class="f"><label class="lb">Número de comidas</label><div class="seg">${[3,4,5,6].map(k=>`<button class="${n===k?'on':''}" data-a="pnN" data-n="${k}">${k} comidas</button>`).join('')}</div></div>
+<div class="f"><label class="lb">Número de comidas</label><div class="row"><div class="stp"><button data-a="pnN" data-n="${n-1}" ${n<=2?'disabled':''} aria-label="Quitar una comida">−</button><span class="num" style="min-width:92px">${n} comidas</span><button data-a="pnN" data-n="${n+1}" ${n>=7?'disabled':''} aria-label="Agregar una comida">+</button></div><span class="xs mut">Entre 2 y 7. Al cambiarlo se reparten de nuevo los intercambios.</span></div></div>
 <div class="hrs">${pl.req.meals.map((m,i)=>`<div class="f"><label class="lb" for="hr${i}">${esc(m)}${pnSnack(pl,i)?' · snack':''}</label><input class="in" id="hr${i}" data-pb2="req.horas.${i}" value="${esc(pnHora(pl,i))}"></div>`).join('')}</div>
 <div class="row sp" style="margin-top:6px"><b>Preferencias y exclusiones</b><span class="xs mut">Se guardan también en la ficha del paciente</span></div>
 <div class="chips">${PREFS.map(p=>`<button class="chip ${ex.includes(p[0])?'on':''}" data-a="pref" data-k="${p[0]}">${ex.includes(p[0])?ic('check',14,2.4):''}${p[1]}</button>`).join('')}</div>
